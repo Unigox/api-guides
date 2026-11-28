@@ -46,7 +46,7 @@ Creating an order or a link and opening a checkout move no money. A message the 
 
 <figure><img src="assets/crypto-processing/onboarding.gif" alt="Business onboarding: Crypto processing, then the questions of Before you start accepting crypto, filled in for a sample company"><figcaption><p>The crypto processing questions in business onboarding (sample answers).</p></figcaption></figure>
 
-Until your business is verified, you can create orders, payment links, invoices and deposit addresses only while you have received less than 1,000 USD in total. The check is made when you create one: an order of any amount can be created below 1,000 USD, and payments to what you already created still arrive. A band at the top of every **Crypto processing** page shows how much of it you have received, with the **Verify business** button. Once you reach 1,000 USD, you cannot create orders, payment links, invoices or deposit addresses until your business is verified. Payments to the ones you already created still arrive.
+Until your business is verified, you can create orders, payment links, invoices and deposit addresses only while you have received less than 1,000 USD in total. The check is made when you create one: an order of any amount can be created below 1,000 USD, and payments to what you already created still arrive. A band at the top of every **Crypto processing** page shows how much of it you have received and what is left to do for the verification, with a button to do it. Once you reach 1,000 USD, you cannot create orders, payment links, invoices or deposit addresses until your business is verified. Payments to the ones you already created still arrive.
 
 ## What you need
 
