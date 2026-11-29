@@ -14,7 +14,7 @@ Notable changes to the Unigox partner API, newest first.
 - [Build your own payment page](./crypto-payments.md), for a product the checkout cannot fit, such as a mobile app. Write the reference text as `<your order reference> · <amount> USD`, so the portal can tell paid from underpaid.
 - Address reuse: wait 7 days (was 24 hours) after the reservation of a payment paid in full has ended, and never reuse the address of an open, partly paid or unpaid order.
 - The API reference is now "API reference: crypto processing" (`api-reference/payment-addresses` on the developer site, formerly `api-reference/bridge-payments`). It adds the payment views of history and the link check.
-- Crypto processing is in early access: Unigox turns it on for your business. Until your business is verified, it can receive up to 1,000 USD in total. Payment notifications stay off: your server reads each order with your API key, and checks a payment link's payments from their public status, with no key. How payments are credited does not change.
+- Crypto processing is in early access: Unigox turns it on for your business. Until your business is verified, you can create orders, payment links, invoices and deposit addresses while it has received less than 1,000 USD in total. Once it has, new orders are refused with `403 merchant_unverified_limit` and you cannot create links, invoices or deposit addresses until it is verified; payments to the ones you already created still arrive. Payment notifications stay off: your server reads each order with your API key, and checks a payment link's payments from their public status, with no key. How payments are credited does not change.
 
 ## 2026-10-29
 
