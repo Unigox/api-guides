@@ -69,10 +69,12 @@ test("the payment-addresses reference renames the page published at its former p
     { id: "tutorials", pages: [{ id: "fiat", path: "tutorials/fiat-accounts" }] },
     { id: "reference-group", pages: [{ id: "user-mgmt", path: "api-reference/user-management" }, { id: "old-reference", path: "api-reference/bridge-payments" }] },
   ] };
+  const operating = { ...full, id: "business-customers", document: { ...full.document, nodes: operatingOperations.map(([method, path]) => ({ object: "block", type: "openapi-operation", data: { method, path, ref: { kind: "openapi", spec } }, isVoid: true })) } };
   let changes = [];
   async function api(method, path, body) {
     if (method === "GET" && path.endsWith("/content")) return tree;
     if (path.includes("api-reference%2Fuser-management")) return full;
+    if (path.includes("api-reference%2Fbusiness-customers")) return operating;
     if (method === "POST" && path.endsWith("/change-requests")) return { id: "cr", revision: "r1" };
     if (method === "POST" && path.endsWith("/content")) { changes = body.changes; return {}; }
     if (method === "POST" && path.endsWith("/merge")) return { result: "merge" };
