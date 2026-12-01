@@ -661,17 +661,19 @@ bank reports as `available` may already be promised to something. The account's
 EUR line in `balances` says how much:
 
 ```json
-"balances": [
-  {
-    "currency": "EUR",
-    "available": "100.00",
-    "pending": "0.00",
-    "total": "100.00",
-    "held": "0.00",
-    "reserved": "40.00",
-    "spendable": "60.00"
-  }
-]
+{
+  "balances": [
+    {
+      "currency": "EUR",
+      "available": "100.00",
+      "pending": "0.00",
+      "total": "100.00",
+      "held": "0.00",
+      "reserved": "40.00",
+      "spendable": "60.00"
+    }
+  ]
+}
 ```
 
 | Field | What it means |
@@ -696,15 +698,15 @@ Three things follow.
   is matched until the order has taken it. The customer cannot spend it on UNIGOX
   in between.
 - **The customer may be able to spend less on UNIGOX than `spendable`.** UNIGOX
-  counts only money the customer deposited in their own name. Everything else on
-  the account, a salary for example, stays usable through you.
+  counts only money the customer deposited in their own name. Other money, such as a
+  salary, can still be spent through you once it is free of reservations and holds.
 
 ### Money the customer moves on UNIGOX
 
 Two things change the balance without a call from you. The customer buys crypto
 on UNIGOX and pays for it from the account, or sells crypto on UNIGOX and has the
-proceeds paid through the account to their bank. Proceeds arrive, show as
-`reserved`, and leave again when they are sent on. While a sale is being paid in,
+proceeds paid through the account to their bank. Proceeds remain reserved for the payout
+until the bank books the matching debit. While a sale is being paid in,
 its amount can show as `reserved` shortly before the bank shows the money.
 
 These movements are not listed in `transactions`, which shows only bank transfers
@@ -717,7 +719,8 @@ coming in. Each of them sends one event:
 The event carries no amount on purpose. Read the account again and use the
 figures in `balances`. It comes in the same envelope and with the same signature
 as the other events, it is retried, and `POST /api/v1/partner/webhooks/test`
-sends a signed sample of it. Deduplicate by `event_id`.
+accepts `{"event_type":"fiat_account.balance.changed"}` to send a signed sample.
+Deduplicate by `event_id`.
 
 ## Errors
 

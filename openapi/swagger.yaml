@@ -6453,6 +6453,7 @@ paths:
         | --- | --- |
         | `ping` | Same as no body. |
         | `order.status.changed` | A completed off-ramp order. |
+        | `fiat_account.balance.changed` | A shared EUR account balance changed. Omit `holder_type` or use `retail`. |
         | `fiat_account.deposit.received` | A credit on an issued account. `holder_type`: `retail` (default) or `business`. |
         | `fiat_account.payment.sent` | Money leaving a business customer's account. |
         | `fiat_account.payment.updated` | A status step of a business account payment (`status: pending`). |
@@ -6478,6 +6479,10 @@ paths:
               ping:
                 summary: Ping (same as no body)
                 value: {}
+              shared_balance:
+                summary: A linked EUR account balance update
+                value:
+                  event_type: fiat_account.balance.changed
               business_deposit:
                 summary: A business account deposit
                 value:
@@ -6540,7 +6545,7 @@ paths:
                   summary: Unsupported event_type
                   value:
                     success: false
-                    error: "unsupported event_type; supported: business_customer.kyb.updated, fiat_account.deposit.received, fiat_account.payment.sent, fiat_account.payment.updated, order.status.changed, ping"
+                    error: "unsupported event_type; supported: business_customer.kyb.updated, fiat_account.balance.changed, fiat_account.deposit.received, fiat_account.payment.sent, fiat_account.payment.updated, order.status.changed, ping"
         '401':
           description: Unauthorized — invalid or missing API key
 
@@ -6561,7 +6566,7 @@ paths:
         **Which events appear.** Events delivered through Unigox's retrying event queue:
         `order.status.changed`, `order.refund.required`, `order.own_account_payout.updated`,
         `user.kyc.updated`, `business_customer.kyb.updated`, `fiat_account.updated` when an account
-        is closed, and the business account events `fiat_account.deposit.received`,
+        is closed, `fiat_account.balance.changed` for a shared EUR account, and the business account events `fiat_account.deposit.received`,
         `fiat_account.payment.sent` and `fiat_account.payment.updated`. The retail
         `fiat_account.deposit.received`, other `fiat_account.updated` notices and test events are
         sent once and are not retried. `wallet.deposit.received` is retried on its own schedule
@@ -10880,6 +10885,14 @@ components:
             - webhook endpoint answered non-2xx
             - webhook endpoint unreachable
 
+    SharedFiatBalanceChangedData:
+      type: object
+      required: [fiat_account_id, user_uuid, currency]
+      properties:
+        fiat_account_id: { type: string, format: uuid }
+        user_uuid: { type: string, format: uuid }
+        currency: { type: string, example: EUR }
+
     WebhookEventPayload:
       type: object
       description: Signed partner webhook envelope. The data shape depends on event_type.
@@ -10895,7 +10908,7 @@ components:
             order whose crypto is stuck in escrow awaiting your signature, `order.own_account_payout.updated`
             for the onward payment of an off-ramp paid through the customer's own fiat account (see the
             Webhooks section).
-          enum: [order.status.changed, order.refund.required, order.own_account_payout.updated, user.kyc.updated, fiat_account.updated, fiat_account.deposit.received, fiat_account.payment.sent, fiat_account.payment.updated, business_customer.kyb.updated, wallet.linked, wallet.deposit.received, wallet.withdrawal.status.changed]
+          enum: [order.status.changed, order.refund.required, order.own_account_payout.updated, user.kyc.updated, fiat_account.updated, fiat_account.balance.changed, fiat_account.deposit.received, fiat_account.payment.sent, fiat_account.payment.updated, business_customer.kyb.updated, wallet.linked, wallet.deposit.received, wallet.withdrawal.status.changed]
           example: "order.status.changed"
         created_at:
           type: string
@@ -10904,6 +10917,7 @@ components:
           example: "2026-02-01T12:00:05Z"
         data:
           anyOf:
+            - $ref: '#/components/schemas/SharedFiatBalanceChangedData'
             - $ref: '#/components/schemas/PartnerWalletLinkedData'
             - $ref: '#/components/schemas/PartnerWalletDepositData'
             - type: object
@@ -11738,14 +11752,14 @@ components:
       properties:
         event_type:
           type: string
-          enum: [ping, order.status.changed, fiat_account.deposit.received, fiat_account.payment.sent, fiat_account.payment.updated, business_customer.kyb.updated]
+          enum: [ping, order.status.changed, fiat_account.balance.changed, fiat_account.deposit.received, fiat_account.payment.sent, fiat_account.payment.updated, business_customer.kyb.updated]
           description: The event to send a sample of. Empty or omitted is `ping`.
         holder_type:
           type: string
           enum: [retail, business]
           description: |
-            For `fiat_account.deposit.received` only: the retail (default) or business account
-            sample. `business` is also accepted for the `fiat_account.payment.*` events, which
+            For `fiat_account.deposit.received`, selects the retail (default) or business account
+            sample. For `fiat_account.balance.changed`, omit this field or use `retail`. `business` is also accepted for the `fiat_account.payment.*` events, which
             exist only on business accounts.
 
     WebhookEvent:
