@@ -148,6 +148,7 @@ tags:
       | `order.refund.required` | An order's crypto is stuck in escrow and only your signature can return it |
       | `user.kyc.updated` | A user's KYC verification is approved, declined or put on manual review |
       | `fiat_account.updated` | An issued fiat account changes status. No money moved. |
+      | `fiat_account.balance.changed` | On a fiat account the customer also uses on UNIGOX: a UNIGOX purchase was taken from the account, the proceeds of a UNIGOX sale were put on it, or those proceeds were sent on to the customer's bank. Read the account again |
       | `fiat_account.deposit.received` | Money arrived on an issued fiat account. Not sent for a credit matched to exactly one off-ramp paid through that account, which `order.own_account_payout.updated` covers. A business customer's account sends it with `holder_type: business` |
       | `fiat_account.payment.sent` | Money left a business customer's account |
       | `fiat_account.payment.updated` | A transfer on a business customer's account reached a new status (`pending`, `confirmed`, `sent`, `blocked`, `refused`, `refunded`…) |
@@ -222,6 +223,8 @@ tags:
       that money instead. Any other credit still sends it, including one held for review because it
       cannot be tied to a single order.
       `fiat_account.updated` carries `fiat_account_id`, `user_uuid`, `status` and `currency`.
+      `fiat_account.balance.changed` carries `fiat_account_id`, `user_uuid` and `currency`, and no
+      amount: read the account again and use the figures in `balances`.
       A business customer's account sends `fiat_account.deposit.received` (with `holder_type: business`)
       and `fiat_account.payment.sent` / `fiat_account.payment.updated` with a different `data`; see
       Business customers, Webhooks.
@@ -3579,7 +3582,7 @@ paths:
 
         Offered in `allowed_actions` as `pay-from-balance` while the order is `awaiting_fiat_transfer`
         and its fiat has not been collected. Read the account's `balances` first: `available` is what can
-        be spent. No request body.
+        be spent, or `spendable` on an account whose balance line carries it. No request body.
 
         Repeating the call for the same order never takes the money twice: a payment already taken is
         answered from its record. If a transfer has already funded the order, the call is refused.
@@ -3644,7 +3647,7 @@ paths:
                   message: "this order's payment window has closed"
         '422':
           description: |
-            - `INSUFFICIENT_BALANCE` — the available balance does not cover the order's `fiat_amount`.
+            - `INSUFFICIENT_BALANCE` — the balance that can be spent does not cover the order's `fiat_amount`.
             - `KYC_NOT_CLEARED` — the customer is no longer cleared.
             Nothing was taken.
           content:
@@ -6450,6 +6453,7 @@ paths:
         | --- | --- |
         | `ping` | Same as no body. |
         | `order.status.changed` | A completed off-ramp order. |
+        | `fiat_account.balance.changed` | A shared EUR account balance changed. Omit `holder_type` or use `retail`. |
         | `fiat_account.deposit.received` | A credit on an issued account. `holder_type`: `retail` (default) or `business`. |
         | `fiat_account.payment.sent` | Money leaving a business customer's account. |
         | `fiat_account.payment.updated` | A status step of a business account payment (`status: pending`). |
@@ -6475,6 +6479,10 @@ paths:
               ping:
                 summary: Ping (same as no body)
                 value: {}
+              shared_balance:
+                summary: A linked EUR account balance update
+                value:
+                  event_type: fiat_account.balance.changed
               business_deposit:
                 summary: A business account deposit
                 value:
@@ -6537,7 +6545,7 @@ paths:
                   summary: Unsupported event_type
                   value:
                     success: false
-                    error: "unsupported event_type; supported: business_customer.kyb.updated, fiat_account.deposit.received, fiat_account.payment.sent, fiat_account.payment.updated, order.status.changed, ping"
+                    error: "unsupported event_type; supported: business_customer.kyb.updated, fiat_account.balance.changed, fiat_account.deposit.received, fiat_account.payment.sent, fiat_account.payment.updated, order.status.changed, ping"
         '401':
           description: Unauthorized — invalid or missing API key
 
@@ -6558,7 +6566,7 @@ paths:
         **Which events appear.** Events delivered through Unigox's retrying event queue:
         `order.status.changed`, `order.refund.required`, `order.own_account_payout.updated`,
         `user.kyc.updated`, `business_customer.kyb.updated`, `fiat_account.updated` when an account
-        is closed, and the business account events `fiat_account.deposit.received`,
+        is closed, `fiat_account.balance.changed` for a shared EUR account, and the business account events `fiat_account.deposit.received`,
         `fiat_account.payment.sent` and `fiat_account.payment.updated`. The retail
         `fiat_account.deposit.received`, other `fiat_account.updated` notices and test events are
         sent once and are not retried. `wallet.deposit.received` is retried on its own schedule
@@ -10877,6 +10885,14 @@ components:
             - webhook endpoint answered non-2xx
             - webhook endpoint unreachable
 
+    SharedFiatBalanceChangedData:
+      type: object
+      required: [fiat_account_id, user_uuid, currency]
+      properties:
+        fiat_account_id: { type: string, format: uuid }
+        user_uuid: { type: string, format: uuid }
+        currency: { type: string, example: EUR }
+
     WebhookEventPayload:
       type: object
       description: Signed partner webhook envelope. The data shape depends on event_type.
@@ -10892,7 +10908,7 @@ components:
             order whose crypto is stuck in escrow awaiting your signature, `order.own_account_payout.updated`
             for the onward payment of an off-ramp paid through the customer's own fiat account (see the
             Webhooks section).
-          enum: [order.status.changed, order.refund.required, order.own_account_payout.updated, user.kyc.updated, fiat_account.updated, fiat_account.deposit.received, fiat_account.payment.sent, fiat_account.payment.updated, business_customer.kyb.updated, wallet.linked, wallet.deposit.received, wallet.withdrawal.status.changed]
+          enum: [order.status.changed, order.refund.required, order.own_account_payout.updated, user.kyc.updated, fiat_account.updated, fiat_account.balance.changed, fiat_account.deposit.received, fiat_account.payment.sent, fiat_account.payment.updated, business_customer.kyb.updated, wallet.linked, wallet.deposit.received, wallet.withdrawal.status.changed]
           example: "order.status.changed"
         created_at:
           type: string
@@ -10901,6 +10917,7 @@ components:
           example: "2026-02-01T12:00:05Z"
         data:
           anyOf:
+            - $ref: '#/components/schemas/SharedFiatBalanceChangedData'
             - $ref: '#/components/schemas/PartnerWalletLinkedData'
             - $ref: '#/components/schemas/PartnerWalletDepositData'
             - type: object
@@ -11735,14 +11752,14 @@ components:
       properties:
         event_type:
           type: string
-          enum: [ping, order.status.changed, fiat_account.deposit.received, fiat_account.payment.sent, fiat_account.payment.updated, business_customer.kyb.updated]
+          enum: [ping, order.status.changed, fiat_account.balance.changed, fiat_account.deposit.received, fiat_account.payment.sent, fiat_account.payment.updated, business_customer.kyb.updated]
           description: The event to send a sample of. Empty or omitted is `ping`.
         holder_type:
           type: string
           enum: [retail, business]
           description: |
-            For `fiat_account.deposit.received` only: the retail (default) or business account
-            sample. `business` is also accepted for the `fiat_account.payment.*` events, which
+            For `fiat_account.deposit.received`, selects the retail (default) or business account
+            sample. For `fiat_account.balance.changed`, omit this field or use `retail`. `business` is also accepted for the `fiat_account.payment.*` events, which
             exist only on business accounts.
 
     WebhookEvent:
@@ -12073,6 +12090,27 @@ components:
         available: { type: string, example: "1250.00" }
         pending: { type: string, example: "0.00" }
         total: { type: string, example: "1250.00" }
+        held:
+          type: string
+          description: |
+            Only on the EUR line of an account the customer also uses on UNIGOX. On the account and
+            under review. `held`, `reserved` and `spendable` together equal `available`.
+          example: "0.00"
+        reserved:
+          type: string
+          description: |
+            Only on the EUR line of an account the customer also uses on UNIGOX. On the account and
+            already promised: a deposit matched to an open order that the order has not taken yet, the
+            proceeds of a sale the customer made on UNIGOX that are on their way to the customer's
+            bank, or a payment that was submitted and that the bank has not booked yet.
+            Includes the fractional cent left when the spending limit is rounded down.
+          example: "40.00"
+        spendable:
+          type: string
+          description: |
+            Only on the EUR line of an account the customer also uses on UNIGOX. What can be used
+            now. `pay-from-balance` is limited by it, and an amount above it is refused whole.
+          example: "1210.00"
 
     FiatAccountResponse:
       type: object
