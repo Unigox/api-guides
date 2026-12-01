@@ -148,6 +148,7 @@ tags:
       | `order.refund.required` | An order's crypto is stuck in escrow and only your signature can return it |
       | `user.kyc.updated` | A user's KYC verification is approved, declined or put on manual review |
       | `fiat_account.updated` | An issued fiat account changes status. No money moved. |
+      | `fiat_account.balance.changed` | On a fiat account the customer also uses on UNIGOX: a UNIGOX purchase was taken from the account, the proceeds of a UNIGOX sale were put on it, or those proceeds were sent on to the customer's bank. Read the account again |
       | `fiat_account.deposit.received` | Money arrived on an issued fiat account. Not sent for a credit matched to exactly one off-ramp paid through that account, which `order.own_account_payout.updated` covers. A business customer's account sends it with `holder_type: business` |
       | `fiat_account.payment.sent` | Money left a business customer's account |
       | `fiat_account.payment.updated` | A transfer on a business customer's account reached a new status (`pending`, `confirmed`, `sent`, `blocked`, `refused`, `refunded`…) |
@@ -222,6 +223,8 @@ tags:
       that money instead. Any other credit still sends it, including one held for review because it
       cannot be tied to a single order.
       `fiat_account.updated` carries `fiat_account_id`, `user_uuid`, `status` and `currency`.
+      `fiat_account.balance.changed` carries `fiat_account_id`, `user_uuid` and `currency`, and no
+      amount: read the account again and use the figures in `balances`.
       A business customer's account sends `fiat_account.deposit.received` (with `holder_type: business`)
       and `fiat_account.payment.sent` / `fiat_account.payment.updated` with a different `data`; see
       Business customers, Webhooks.
@@ -3579,7 +3582,7 @@ paths:
 
         Offered in `allowed_actions` as `pay-from-balance` while the order is `awaiting_fiat_transfer`
         and its fiat has not been collected. Read the account's `balances` first: `available` is what can
-        be spent. No request body.
+        be spent, or `spendable` on an account whose balance line carries it. No request body.
 
         Repeating the call for the same order never takes the money twice: a payment already taken is
         answered from its record. If a transfer has already funded the order, the call is refused.
@@ -3644,7 +3647,7 @@ paths:
                   message: "this order's payment window has closed"
         '422':
           description: |
-            - `INSUFFICIENT_BALANCE` — the available balance does not cover the order's `fiat_amount`.
+            - `INSUFFICIENT_BALANCE` — the balance that can be spent does not cover the order's `fiat_amount`.
             - `KYC_NOT_CLEARED` — the customer is no longer cleared.
             Nothing was taken.
           content:
@@ -12073,6 +12076,26 @@ components:
         available: { type: string, example: "1250.00" }
         pending: { type: string, example: "0.00" }
         total: { type: string, example: "1250.00" }
+        held:
+          type: string
+          description: |
+            Only on the EUR line of an account the customer also uses on UNIGOX. On the account and
+            under review. `held`, `reserved` and `spendable` together equal `available`.
+          example: "0.00"
+        reserved:
+          type: string
+          description: |
+            Only on the EUR line of an account the customer also uses on UNIGOX. On the account and
+            already promised: a deposit matched to an open order that the order has not taken yet, the
+            proceeds of a sale the customer made on UNIGOX that are on their way to the customer's
+            bank, or a payment that was submitted and that the bank has not booked yet.
+          example: "40.00"
+        spendable:
+          type: string
+          description: |
+            Only on the EUR line of an account the customer also uses on UNIGOX. What can be used
+            now. `pay-from-balance` is limited by it, and an amount above it is refused whole.
+          example: "1210.00"
 
     FiatAccountResponse:
       type: object
