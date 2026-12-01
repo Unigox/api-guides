@@ -26,10 +26,12 @@ payout**, not just the next one. Keep the wallet funded ahead of demand.
 
 ## Where to see your wallet
 
-Sign in to unigox.com with your partner account and open **My Wallet**. It shows
-your balance and your wallet address. The address does not change, and it is the
-same address returned as `sender_address` by the authorization endpoints above.
-If those two ever disagree, stop and contact Unigox rather than sending to either.
+Sign in to [https://www.unigox.com/](https://www.unigox.com/) with your partner
+account. Select **Personal** and open **Home** to see your balance. To find your
+XAI wallet address, open **Wallet details** under **Your Unigox ID**. The address
+labelled **Unigox · Xai** should match the `sender_address` returned by the
+authorization endpoints above. If the addresses differ, contact Unigox before
+sending funds.
 
 ## The wallet lives on XAI
 
@@ -41,16 +43,23 @@ order cannot be funded by a USDT balance.
 
 ## Funding from another chain
 
-You do not have to source USDC on XAI yourself.
+To send USDT or USDC from an external wallet or exchange:
 
-Unigox provisions a deposit address for your account on each supported chain and
-monitors it. A deposit that lands there is moved to your XAI wallet automatically
-and credited 1:1 with no fee, usually within minutes; a deposit held for a
-compliance check is credited after review.
+1. On **Personal → Home**, click **Top up** under **Available balance**, then
+   choose **Receive crypto**.
+2. Select the network you will send from. On the receive screen, check that
+   your token appears in the list of accepted assets for that network.
+3. If you see **Create address**, click it to create a deposit address. If the
+   screen says the address is unconfirmed, use **Check again** and wait for
+   confirmation before sending.
+4. Review the deposit fee shown for your token and click **Copy address**.
+   In your sending wallet or exchange, select the same token and network, paste
+   the deposit address, and send the transfer.
+5. Return to **Home** and check the balance of the token your order uses. For
+   example, a USDT payout needs enough credited USDT to cover the order. If a
+   deposit is held for a compliance check, it is credited after review.
 
-In **My Wallet**, choose **Add Money**, then **Deposit from External Wallet or
-Exchange**, to see them. Each chain has its own address, and each accepts only
-the tokens listed against it:
+Use the receive screen to confirm current availability before each deposit.
 
 | Deposit chain | Accepted |
 | --- | --- |
