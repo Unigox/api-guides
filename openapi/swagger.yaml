@@ -12103,6 +12103,7 @@ components:
             already promised: a deposit matched to an open order that the order has not taken yet, the
             proceeds of a sale the customer made on UNIGOX that are on their way to the customer's
             bank, or a payment that was submitted and that the bank has not booked yet.
+            Includes the fractional cent left when the spending limit is rounded down.
           example: "40.00"
         spendable:
           type: string

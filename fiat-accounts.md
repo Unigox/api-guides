@@ -689,6 +689,12 @@ are `"0.00"`. That is how you tell a shared account from any other: its EUR line
 carries `spendable`. An account that is not shared has none of the three, and
 nothing about it changes.
 
+The bank can report fractions of a cent. The partner's spending limit rounds down
+to whole cents. Any remaining fraction of otherwise spendable money is included
+in `reserved`. For example, with `10.005` EUR at the bank and no commitments or
+holds, the account shows `10.00` spendable, `0.005` reserved and `0.00` held.
+Keep the bank's precision when reconciling the three fields.
+
 Three things follow.
 
 - **Use `spendable`, not `available`.** A `pay-from-balance` for more than
