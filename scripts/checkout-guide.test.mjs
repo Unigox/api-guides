@@ -18,7 +18,7 @@ const SITE = "https://developers.unigox.com/";
 const CHECKOUT_PAGES = ["checkout-quickstart.md", "checkout-embed.md", "checkout-confirm.md", "checkout-links.md", "checkout-reference.md", "checkout-testing.md"];
 
 test("every developers.unigox.com page the crypto guides link to is one this repository publishes", () => {
-  const published = new Set(guides.map((g) => g.path));
+  const published = new Set([...guides.map((g) => g.path), "tutorials/fiat-accounts"]); // Published by the fiat accounts workflow.
   // openapi/swagger.yaml too (docs review R1-docs-dev-1): it linked the reference by its former address, bridge-payments.
   for (const page of ["crypto-payments.md", "checkout-integration.md", "api-reference/payment-addresses.md", "openapi/swagger.yaml", ...CHECKOUT_PAGES]) {
     for (const [, path] of read(page).matchAll(/https:\/\/developers\.unigox\.com\/([a-z0-9/-]+)/g)) {
