@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addPartnerOperations, locatePage, renderGuide, verifyImportedGuide, publishMemoGuides, partnerOperations } from "./publish-memo-guides.mjs";
+import { addPartnerOperations, locatePage, renderGuide, verifyImportedGuide, publishMemoGuides, partnerOperations, operatingOperations } from "./publish-memo-guides.mjs";
 
 /** Returns an isolated existing reference with prose and a generated operation; no IO. */
 function referenceFixture() {
@@ -69,10 +69,12 @@ test("the payment-addresses reference renames the page published at its former p
     { id: "tutorials", pages: [{ id: "fiat", path: "tutorials/fiat-accounts" }] },
     { id: "reference-group", pages: [{ id: "user-mgmt", path: "api-reference/user-management" }, { id: "old-reference", path: "api-reference/bridge-payments" }] },
   ] };
+  const operating = { ...full, id: "business-customers", document: { ...full.document, nodes: operatingOperations.map(([method, path]) => ({ object: "block", type: "openapi-operation", data: { method, path, ref: { kind: "openapi", spec } }, isVoid: true })) } };
   let changes = [];
   async function api(method, path, body) {
     if (method === "GET" && path.endsWith("/content")) return tree;
     if (path.includes("api-reference%2Fuser-management")) return full;
+    if (path.includes("api-reference%2Fbusiness-customers")) return operating;
     if (method === "POST" && path.endsWith("/change-requests")) return { id: "cr", revision: "r1" };
     if (method === "POST" && path.endsWith("/content")) { changes = body.changes; return {}; }
     if (method === "POST" && path.endsWith("/merge")) return { result: "merge" };
@@ -87,4 +89,15 @@ test("the payment-addresses reference renames the page published at its former p
   assert.equal(renamed.title, "API reference: crypto processing");
   assert.ok(!changes.some((c) => c.operation === "insert_page" && c.slug === "payment-addresses"), "a second reference page was created");
   assert.ok(!changes.some((c) => c.operation === "update_page" && c.page !== "old-reference" && c.slug), "only the moved page changes its address");
+});
+
+// The financial endpoints belong on Business Customers, without copying user-wallet endpoints there.
+test("operating API blocks are appended separately and idempotently", () => {
+  const before = referenceFixture();
+  before.document.nodes[1].data.path = "/api/v1/partner/operating-account";
+  const result = addPartnerOperations(before, "test-spec", operatingOperations);
+  assert.equal(result.added, 3);
+  assert.deepEqual(result.document.nodes.slice(0, before.document.nodes.length), before.document.nodes);
+  assert.equal(addPartnerOperations({id: before.id, document: result.document}, "test-spec", operatingOperations).added, 0);
+  assert.ok(!JSON.stringify(result.document).includes("/withdrawals/quote"));
 });
