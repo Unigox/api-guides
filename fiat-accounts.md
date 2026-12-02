@@ -494,8 +494,10 @@ in `fiat_account_id`, and the order then continues exactly as if that amount
 had just arrived. The answer is the order. It is offered in `allowed_actions`
 as `pay-from-balance` while the order is `awaiting_fiat_transfer`.
 
-Read `balances` on the account first (`available` is what can be spent). Calling
-it again for the same order never takes the money twice.
+Read `balances` on the account first: `available` is what can be spent, or
+`spendable` on an account whose balance line carries it (see
+[When the customer also uses the account on UNIGOX](#when-the-customer-also-uses-the-account-on-unigox)).
+Calling it again for the same order never takes the money twice.
 
 If the order shows `completed` but `allowed_actions` still lists
 `pay-from-balance`, the money was taken and handing over the crypto has not
@@ -503,7 +505,7 @@ finished: call it again to retry. It does not take the money a second time.
 
 | Error | HTTP | Meaning |
 | --- | --- | --- |
-| `INSUFFICIENT_BALANCE` | 422 | The available balance does not cover the order's `fiat_amount`. Nothing was taken. |
+| `INSUFFICIENT_BALANCE` | 422 | The balance that can be spent does not cover the order's `fiat_amount`. Nothing was taken, and no part of the order is paid. |
 | `OPERATION_NOT_ALLOWED` | 409 | The order is not paid from the customer's own account (`fiat_funding_source` is not `own_account`), a transfer already funds it, or part of the balance is under review and the rest does not cover the order. |
 | `FIAT_ACCOUNT_REQUIRED` | 409 | The customer has no open fiat account this order can be paid from. Nothing was taken. |
 | `INVALID_STATUS` | 409 | The order is not waiting for its fiat, or its payment window has closed. |
@@ -642,6 +644,89 @@ omitted when the account is not one you can address by id. Deduplicate by
 `event_id`.
 
 A third party is still paid through a Recipient, never through this account.
+
+## When the customer also uses the account on UNIGOX
+
+> **Not available yet.** This section describes an upcoming change. Until it is
+> released, no account carries the fields below.
+
+A customer who is verified with you and with UNIGOX, under the same email and
+the same name, can use their EUR account from their UNIGOX wallet as well. They
+link it themselves in UNIGOX; there is nothing for you to call. The account, its
+`fiat_account_id` and its pay-in details stay the same, and it stays yours to
+read and to fund orders from. GBP accounts are not shared.
+
+Once the account is shared, one balance serves both sides, so part of what the
+bank reports as `available` may already be promised to something. The account's
+EUR line in `balances` says how much:
+
+```json
+{
+  "balances": [
+    {
+      "currency": "EUR",
+      "available": "100.00",
+      "pending": "0.00",
+      "total": "100.00",
+      "held": "0.00",
+      "reserved": "40.00",
+      "spendable": "60.00"
+    }
+  ]
+}
+```
+
+| Field | What it means |
+| --- | --- |
+| `available`, `pending`, `total` | Unchanged: what the bank reports. |
+| `spendable` | What can be used now. [`pay-from-balance`](#paying-from-money-already-on-the-account) is limited by it. |
+| `reserved` | On the account and already promised: a deposit matched to an open order that the order has not taken yet, the proceeds of a sale the customer made on UNIGOX that are on their way to the customer's bank, or a payment that was submitted and that the bank has not booked yet. |
+| `held` | On the account and under review. |
+
+`held`, `reserved` and `spendable` always add up to `available`. All three are
+decimal strings, and all three are present on a shared account, also when they
+are `"0.00"`. That is how you tell a shared account from any other: its EUR line
+carries `spendable`. An account that is not shared has none of the three, and
+nothing about it changes.
+
+The bank can report fractions of a cent. The partner's spending limit rounds down
+to whole cents. Any remaining fraction of otherwise spendable money is included
+in `reserved`. For example, with `10.005` EUR at the bank and no commitments or
+holds, the account shows `10.00` spendable, `0.005` reserved and `0.00` held.
+Keep the bank's precision when reconciling the three fields.
+
+Three things follow.
+
+- **Use `spendable`, not `available`.** A `pay-from-balance` for more than
+  `spendable` is refused whole with `422 INSUFFICIENT_BALANCE`. Nothing is taken,
+  and no part of the order is paid.
+- **A deposit for an open order is reserved for that order**, from the moment it
+  is matched until the order has taken it. The customer cannot spend it on UNIGOX
+  in between.
+- **The customer may be able to spend less on UNIGOX than `spendable`.** UNIGOX
+  counts only money the customer deposited in their own name. Other money, such as a
+  salary, can still be spent through you once it is free of reservations and holds.
+
+### Money the customer moves on UNIGOX
+
+Two things change the balance without a call from you. The customer buys crypto
+on UNIGOX and pays for it from the account, or sells crypto on UNIGOX and has the
+proceeds paid through the account to their bank. Proceeds remain reserved for the payout
+until the bank books the matching debit. While a sale is being paid in,
+its amount can show as `reserved` shortly before the bank shows the money.
+
+These movements are not listed in `transactions`, which shows only bank transfers
+coming in. Each of them sends one event:
+
+| `event_type` | Fired when | `data` |
+| --- | --- | --- |
+| `fiat_account.balance.changed` | A UNIGOX purchase was taken from the account, the proceeds of a UNIGOX sale were put on it, or those proceeds were sent on to the customer's bank. | `fiat_account_id`, `user_uuid`, `currency` |
+
+The event carries no amount on purpose. Read the account again and use the
+figures in `balances`. It comes in the same envelope and with the same signature
+as the other events, it is retried, and `POST /api/v1/partner/webhooks/test`
+accepts `{"event_type":"fiat_account.balance.changed"}` to send a signed sample.
+Deduplicate by `event_id`.
 
 ## Errors
 
