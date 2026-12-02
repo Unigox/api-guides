@@ -101,7 +101,7 @@ With deposit pages:
 - Every order your server creates carries `merchantName`, the name your customers know.
 - **Crypto processing** is open in a browser while you sell, signed in as the account whose wallet receives the payments. With the portal closed your server can create only 10 orders before `409 no_free_addresses`: see [Limits](https://developers.unigox.com/tutorials/crypto-checkout-reference#limits).
 - If your server signs requests with your wallet's key: **Developers → Environment** shows **Production**, and your server signs `environment: "production"` against the production API address, with `callbackUrl: ""`.
-- Your business is verified, or you know how much is left of the 1,000 USD you can receive before verification (the band at the top of every **Crypto processing** page).
+- Your business is verified and **Crypto processing** is enabled.
 - Every network you offer is ready for your addresses.
 - Your job reads every order until it is final: `closedAt` is set, 15 minutes have passed since it, and no payment is `pending` or `on_hold`. You ran tests 14 and 15 and both passed.
 - With deposit pages: your deposit job, or the person who credits deposits from **Payments**, runs as often as customers expect.
