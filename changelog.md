@@ -4,6 +4,8 @@
 
 **Personal widget fees.** The upcoming personal widget belongs to a user account and does not require a partner account. Its fee, receiving address and public key are managed separately from company widgets and explicit Partner API fees. See [Personal widget settings](./integration-guide/partner-integration-instructions.md#personal-widget-settings).
 
+**Fiat accounts a customer also uses on UNIGOX.** A customer who is verified with you and with UNIGOX can use the same EUR account from their UNIGOX wallet. The EUR balance line of such an account adds `spendable`, `reserved` and `held`, which together equal `available`. `pay-from-balance` is limited by `spendable`, and an amount above it is refused whole. The new `fiat_account.balance.changed` event says when to read the account again. Accounts that are not shared do not change. See [When the customer also uses the account on UNIGOX](./fiat-accounts.md#when-the-customer-also-uses-the-account-on-unigox).
+
 **Crypto processing: payment links, the checkout on your site and deposit addresses.**
 
 - Payment links in the business portal: create a link for an amount and a reference, with an optional pay-by date, tolerance, coins and networks; share it by link, email or QR code; follow it in Payment links and Payments, and export both as CSV. No code needed: see the [crypto processing help](https://www.unigox.com/crypto-processing/help/payment-links).
