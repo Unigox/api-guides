@@ -42,11 +42,11 @@ Creating a link and opening a checkout move no money. A message the checkout sen
    - whose goods or services your customers pay for;
    - where your customers are: pick countries, or **Worldwide**;
    - the largest single payment you expect.
-4. Press **Finish and open my portal**. **Crypto processing** opens in your business portal, and you can create your first payment link at once.
+4. Press **Finish and open my portal**. The portal preview opens. Complete business verification and wait for **Crypto processing** to be enabled before creating your first live payment link.
 
 <figure><img src="assets/crypto-processing/onboarding.gif" alt="Business onboarding: Crypto processing, then the questions of Before you start accepting crypto, filled in for a sample company"><figcaption><p>The crypto processing questions in business onboarding (sample answers).</p></figcaption></figure>
 
-Until your business is verified, you can receive up to 1,000 USD in total. A band at the top of every **Crypto processing** page shows how much of it you have received, with the **Verify business** button. Once you reach 1,000 USD, you cannot create payment links, invoices or deposit addresses until your business is verified. Payments to the ones you already created still arrive.
+If your account already has access before verification, a banner in **Crypto processing** shows your remaining allowance and links to business verification.
 
 ## What you need
 

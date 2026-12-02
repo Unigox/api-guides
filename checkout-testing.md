@@ -87,7 +87,7 @@ With deposit pages:
 ## Go live
 
 - **Developers → Environment** shows **Production**, and your server signs `environment: "production"` against the production API address, with `callbackUrl: ""`.
-- Your business is verified, or you know how much is left of the 1,000 USD you can receive before verification (the band at the top of every **Crypto processing** page).
+- Your business is verified and **Crypto processing** is enabled.
 - Every network you offer is ready for your addresses.
 - Your job checks open orders, and also new payments on orders that are already paid or closed. It passed tests 9 and 10.
 - With deposit pages: your deposit job, or the person who credits deposits from **Payments**, runs as often as customers expect.
