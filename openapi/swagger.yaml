@@ -2007,7 +2007,7 @@ paths:
         '404':
           description: User not found
         '409':
-          description: A verified direct_data submission could not be compared with its original evidence (`verified_submission_unavailable`). The existing decision is preserved.
+          description: The application changed during processing (`kyc_submission_changed`), or the existing verified input could not be compared (`verified_submission_unavailable`). Retry the former using the same UUID. The latter preserves the existing decision and requires support to establish which input was verified.
         '503':
           description: The provider profile update could not be confirmed (`profile_update_unconfirmed`). Retry the same submission for the same UUID.
         '500':
@@ -2426,6 +2426,9 @@ paths:
 
         The record belongs to the customer, not to a payout destination — never send another
         person's details here to satisfy a payout.
+        For an independently verified direct_data submission, repeating the same verified
+        inputs returns VERIFIED. A changed identity submission starts a new check. If another
+        change completes while the request is in flight, retry against the current application.
       operationId: updateKYC
       security:
         - ApiKeyAuth: []
