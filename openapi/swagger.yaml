@@ -336,7 +336,7 @@ tags:
         "event_type": "user.kyc.updated",
         "created_at": "2026-03-10T11:37:42Z",
         "data": {
-          "user_uuid": "550e8400-e29b-41d4-a716-446655440000",
+          "user_id": "550e8400-e29b-41d4-a716-446655440000",
           "kyc_status": "VERIFIED"
         }
       }
@@ -350,9 +350,11 @@ tags:
         "event_type": "user.kyc.updated",
         "created_at": "2026-03-10T12:00:00Z",
         "data": {
-          "user_uuid": "550e8400-e29b-41d4-a716-446655440000",
+          "user_id": "550e8400-e29b-41d4-a716-446655440000",
           "kyc_status": "REJECTED",
-          "rejection_reasons": ["Document expired", "Photo quality low"]
+          "rejection_reasons": ["Take a clear photo of the back of the identity document with all edges visible."],
+          "next_action": "resubmit_documents",
+          "document_roles": ["identity_document_back"]
         }
       }
       ```
@@ -365,11 +367,15 @@ tags:
         "event_type": "user.kyc.updated",
         "created_at": "2026-03-10T12:05:00Z",
         "data": {
-          "user_uuid": "550e8400-e29b-41d4-a716-446655440000",
+          "user_id": "550e8400-e29b-41d4-a716-446655440000",
           "kyc_status": "UNDER_REVIEW"
         }
       }
       ```
+
+      For an image-quality rejection, `next_action: resubmit_documents` asks you to replace
+      the roles in `document_roles`. An empty list means the service could not identify a single
+      affected role. The event's `data.user_id` is the public partner customer UUID.
 
       `kyc_status` values: `VERIFIED` | `REJECTED` | `UNDER_REVIEW`
 
@@ -1907,6 +1913,16 @@ paths:
                       country_code: NG
                       address: "123 Street Name, Lagos"
                       postal_code: "100001"
+              direct_data_india_pan:
+                summary: Indian PAN card submitted as images, with a separate selfie
+                value:
+                  method: direct_data
+                  data:
+                    pii:
+                      first_name: Sample
+                      last_name: Applicant
+                      country_code: IN
+                      id_type: PAN_CARD
               direct_data_nin_bvn:
                 summary: Direct data submission (NIN/BVN + selfie, no ID image)
                 value:
@@ -1990,6 +2006,10 @@ paths:
           description: Unauthorized
         '404':
           description: User not found
+        '409':
+          description: A verified direct_data submission could not be compared with its original evidence (`verified_submission_unavailable`). The existing decision is preserved.
+        '503':
+          description: The provider profile update could not be confirmed (`profile_update_unconfirmed`). Retry the same submission for the same UUID.
         '500':
           description: Internal Server Error
 
@@ -2086,6 +2106,14 @@ paths:
         Any front-side identity type above (e.g. `passport`, `national_id`, `tax_id`) satisfies the ID
         requirement — not only the literal `identity_front`. **Nigeria's NIN** is submitted as
         `national_id` (with the customer's country set to Nigeria); there is no separate `nin` value.
+
+        For Indian PAN images, send `data.pii.id_type: PAN_CARD` in the direct_data submission,
+        then upload `tax_id_front`, `tax_id_back` as required by the template, and `selfie`.
+        For Aadhaar images use `national_id_front` and `national_id_back`. Supply `phone_number`
+        in international E.164 format when present. `id_number` selects the registry-number flow.
+
+        Check file-level errors in a batch response, including responses with HTTP 200. If a
+        requested replacement fails, resubmit that role. The accepted files remain available.
 
         **Automatic Verification:** After an identity document + `selfie` + KYC data are present, the
         service queues verification processing and returns immediately. The identity document can be
@@ -2280,7 +2308,7 @@ paths:
           and no duplicate run is created.
         - **Already verified:** `{ "ready": true, "status": "VERIFIED", "message": "User is already verified." }`.
         - **Not ready:** `{ "ready": false, "missing": ["identity_document", "selfie"], "message": "..." }`.
-          The `missing` items are generic: `identity_document` (any accepted ID type), `selfie`, `kyc_data`.
+          Missing items can identify a required side, selfie, KYC data, or `identity_document_type`. For the last item, resubmit the complete direct_data form with `data.pii.id_type` and the same user UUID.
 
         If the user has not submitted KYC with the `direct_data` method yet, this returns `400` — submit
         KYC via `POST /api/v1/partner/users/{user_uuid}/kyc-submissions` first.
@@ -2325,7 +2353,7 @@ paths:
                         description: Present when `ready` is false — the required items still to provide.
                         items:
                           type: string
-                          enum: [identity_document, selfie, kyc_data]
+                          enum: [identity_document, identity_document_front, identity_document_back, identity_document_type, selfie, kyc_data]
                         example: ["identity_document", "selfie"]
                       message:
                         type: string
@@ -8871,12 +8899,11 @@ components:
                   properties:
                     status:
                       type: string
-                      enum: [NOT_INITIATED, IN_PROGRESS, UNDER_REVIEW, VERIFIED, VERIFICATION_REJECTED]
+                      enum: [NOT_INITIATED, PENDING_DOCUMENTS, IN_PROGRESS, UNDER_REVIEW, MANUAL_REVIEW, VERIFIED, VERIFICATION_REJECTED, FAILED]
                       description: |
-                        Current partner-facing KYC status. `UNDER_REVIEW` means the customer is under
-                        manual compliance review — not yet cleared, and unlike `IN_PROGRESS` (automated,
-                        usually a couple of minutes) it can take up to 24 hours. The internal review
-                        state name is never exposed.
+                        Current KYC status of this partner relation. A local image rejection appears
+                        as FAILED. When available, document_roles and next_action identify files
+                        needing replacement. Wait for VERIFIED before treating the customer as cleared.
                       example: IN_PROGRESS
                     kyc_method:
                       type: string
@@ -8895,6 +8922,16 @@ components:
                       type: string
                       description: User's country code (ISO 2-letter) from KYC data
                       example: NG
+                    next_action:
+                      type: string
+                      enum: [resubmit_documents]
+                      description: Present when the current local image check requests replacement files.
+                    document_roles:
+                      type: array
+                      items:
+                        type: string
+                        enum: [identity_document_front, identity_document_back, selfie]
+                      description: The known file roles requested by next_action.
                     rejection_reasons:
                       type: array
                       description: Reasons from this partner customer's rejected verification session. Empty when not rejected or no reason is available. Also included as data.rejection_reasons by the verification-status endpoint; legacy provider_messages is retained there.
@@ -9017,12 +9054,12 @@ components:
                 id_type:
                   type: string
                   description: >-
-                    Registry type for `id_number`. For the NIN/BVN + selfie option it must be one of the
-                    listed registry types (image-only IDs such as passport/driver licence are NOT
-                    accepted - those use the ID-image flow). An unsupported/missing value returns
-                    `400 { "error_key": "invalid_identity_number_type" }`.
-                  enum: [NIN, NIN_SLIP, BVN, NATIONAL_ID, VOTER_ID, TAX_ID, KENYA_KRA_PIN]
-                  example: NIN
+                    For document images without id_number, PAN_CARD identifies an Indian PAN card on
+                    generic identity or tax_id sides. Typed national_id sides identify a national ID.
+                    When id_number is supplied, use a supported registry type such as NIN or BVN.
+                    An unsupported registry type returns invalid_identity_number_type.
+                  enum: [NIN, NIN_SLIP, BVN, NATIONAL_ID, VOTER_ID, TAX_ID, KENYA_KRA_PIN, PAN_CARD, PASSPORT, DRIVER_LICENSE, VOTER_ID_CARD, RESIDENT_CARD]
+                  example: PAN_CARD
                 address:
                   type: string
                   description: Street address
@@ -9148,6 +9185,16 @@ components:
                   nullable: true
                   description: Seconds remaining for verification session (if applicable)
                   example: 3600
+                next_action:
+                  type: string
+                  enum: [resubmit_documents]
+                  description: Present when the current local image check requests replacement files.
+                document_roles:
+                  type: array
+                  items:
+                    type: string
+                    enum: [identity_document_front, identity_document_back, selfie]
+                  description: The known file roles requested by next_action.
                 rejection_reasons:
                   type: array
                   description: Reasons for this customer's rejected verification, matching the KYC webhook. Empty for other statuses or when no reason is available.
@@ -10893,6 +10940,20 @@ components:
         user_uuid: { type: string, format: uuid }
         currency: { type: string, example: EUR }
 
+    PartnerKycUpdatedData:
+      type: object
+      required: [user_id, kyc_status]
+      properties:
+        user_id: { type: string, format: uuid, description: Public partner customer UUID }
+        kyc_status: { type: string, enum: [VERIFIED, REJECTED, UNDER_REVIEW] }
+        rejection_reasons:
+          type: array
+          items: { type: string }
+        next_action: { type: string, enum: [resubmit_documents] }
+        document_roles:
+          type: array
+          items: { type: string, enum: [identity_document_front, identity_document_back, selfie] }
+
     WebhookEventPayload:
       type: object
       description: Signed partner webhook envelope. The data shape depends on event_type.
@@ -10917,6 +10978,7 @@ components:
           example: "2026-02-01T12:00:05Z"
         data:
           anyOf:
+            - $ref: '#/components/schemas/PartnerKycUpdatedData'
             - $ref: '#/components/schemas/SharedFiatBalanceChangedData'
             - $ref: '#/components/schemas/PartnerWalletLinkedData'
             - $ref: '#/components/schemas/PartnerWalletDepositData'
