@@ -1,5 +1,9 @@
 # How Unigox works for your business
 
+{% hint style="warning" %}
+Opening new EUR and GBP accounts is temporarily unavailable.
+{% endhint %}
+
 [Unigox](https://www.unigox.com/business) helps you receive and send business payments, build financial services into your product, and earn from your audience or business network. You can use one service for a specific task or combine several as your business grows.
 
 Choose the section that matches what you need to do:
@@ -40,7 +44,7 @@ If you already run an app or platform, choose the service that fits how your cus
 
 ### Offer accounts to your customers
 
-You can also use Unigox’s [business account services](https://www.unigox.com/european-business-accounts) to issue accounts to your own customers. This lets them receive bank transfers through your product and gives you a way to earn from account services.
+Opening new EUR and GBP accounts for your customers is temporarily paused. Unigox’s [business account services](https://www.unigox.com/european-business-accounts) support accounts for your own customers. This lets them receive bank transfers through your product and gives you a way to earn from account services.
 
 - Issue accounts in a business client’s legal name or an individual customer’s name.
 - Manage account operations through the Business Portal or automate them through the API.

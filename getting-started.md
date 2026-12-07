@@ -1,5 +1,9 @@
 # Welcome to the Unigox API documentation
 
+{% hint style="warning" %}
+Opening new EUR and GBP accounts is temporarily unavailable.
+{% endhint %}
+
 Unigox provides partner-ready APIs for fiat-to-crypto and crypto-to-fiat flows across payment rails that are often difficult to cover with traditional providers.
 
 Use these docs to understand the integration model, work through implementation guides, and test live API endpoints directly from the reference.
