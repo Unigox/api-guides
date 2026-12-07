@@ -202,3 +202,22 @@ The wallet-signed Bridge paths use another base URL and authorization contract.
 They remain in the separate Bridge payment reference; do not put them under the
 Partner API's global server/API-key contract without per-operation overrides or
 a dedicated bridge spec.
+
+### Temporary EUR and GBP account opening notice on GitBook-owned pages
+
+The Introduction, FAQ and Fees pages on the user guide and the Welcome and How it
+works pages on the developer site are edited in GitBook. The reviewed sentences
+and their replacements are in `scripts/account-opening-copy.mjs`.
+
+After release approval, run the preflight with the existing `GITBOOK_TOKEN`
+and developer `GITBOOK_SPACE` settings. Run each site independently.
+
+```sh
+node scripts/draft-account-opening-notice.mjs guide
+node scripts/draft-account-opening-notice.mjs developers
+```
+
+Append `--create-draft` to prepare a change request for that site. The script
+prints the draft ID, checks the revision, and verifies the saved rich-text
+documents. Review the diff in GitBook before merging manually. If a run fails
+after printing an ID, inspect the existing draft before starting another run.
