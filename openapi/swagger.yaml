@@ -457,8 +457,8 @@ tags:
 
       Set `has_fiat_settlement_notification` on the quote request to select a mode for that
       quote and its order. `true` requires provider-confirmed delivery. `false` requires manual
-      confirmation. Omitting the field keeps the provider's default flow. For instant Lightnet
-      payouts to mainland China, that default is manual confirmation.
+      confirmation. Omitting the field keeps the matched offer's default. Check the quote response
+      to see which mode applies.
 
       Only offers that support the requested mode can match, including during initiation and
       later rematching. If none are available, the quote returns `409 NO_OFFERS_AVAILABLE`.
@@ -5876,8 +5876,7 @@ paths:
         An instant order whose quote explicitly requested automatic confirmation waits for the
         provider to report delivery. A manual call before the order is confirmed answers
         `409 INVALID_STATUS` and changes nothing. Read the order or wait for its `completed`
-        webhook. A repeat on an already-confirmed instant Lightnet payout to mainland China
-        returns the existing order when it is not held for review.
+        webhook.
 
         Not for delayed settlement (T+1) orders. On such an order, whatever its status, this
         answers `409 INVALID_STATUS` ("this order settles T+1: the payout is confirmed by the
