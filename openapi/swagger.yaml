@@ -435,19 +435,14 @@ tags:
 
       **Settlement notifications (recipient received the fiat)**
 
-      Some liquidity providers automatically confirm when the fiat payout reaches the
-      recipient's bank account or mobile wallet. When the provider matched to an order
-      supports this, the order moves to `completed` on its own and you receive an
-      `order.status.changed` webhook with `status=completed` — that webhook is your signal
-      that the recipient has actually received the money.
+      When an order uses automatic confirmation, the provider reports when fiat reaches the
+      recipient and you receive an `order.status.changed` webhook with `status=completed`.
 
-      Whether the matched provider sends this is reported per order by the
-      `has_fiat_settlement_notification` field on the **quote** and **order** responses:
-
-      - `true` — the matched provider sends an automatic settlement confirmation. You will
-        receive the `completed` webhook once fiat is delivered; no manual action is needed.
-      - `false` — no automatic confirmation for this order. Confirm delivery yourself by
-        calling `confirm-fiat-received` (or rely on your own banking/payment systems).
+      Check `has_fiat_settlement_notification` on the **quote** and **order** responses.
+      With an explicit `true` on the quote request, wait for the provider's confirmation.
+      With an explicit `false`, call `confirm-fiat-received` when `allowed_actions` offers
+      it and you know fiat arrived. If you omitted the preference, follow `allowed_actions`
+      and handle `completed` whenever it arrives.
 
       A delayed settlement (T+1) quote, and a T+1 order once a liquidity provider has accepted
       it, always read `true`: the fiat leg ends in the `completed` webhook, and
@@ -457,13 +452,12 @@ tags:
 
       Set `has_fiat_settlement_notification` on the quote request to select a mode for that
       quote and its order. `true` requires provider-confirmed delivery. `false` requires manual
-      confirmation. Omitting the field keeps the matched offer's default. Check the quote response
-      to see which mode applies.
+      confirmation. Omitting the field keeps the matched offer's default behavior.
 
-      Only offers that support the requested mode can match, including during initiation and
-      later rematching. If none are available, the quote returns `409 NO_OFFERS_AVAILABLE`.
-      For an explicit `true` on an instant order, wait for the provider's `completed` webhook.
-      A manual confirmation call before delivery is recorded returns `409 INVALID_STATUS`.
+      The chosen mode applies at quote, initiation and any offer reselection before a provider
+      accepts. If no compatible offer is available, the quote returns `409 NO_OFFERS_AVAILABLE`.
+      On an instant order with explicit `true`, a manual call before confirmation returns
+      `409 INVALID_STATUS`.
     x-page-icon: bell
 
 paths:
@@ -5263,7 +5257,7 @@ paths:
         If the quote explicitly requested automatic confirmation, the order omits the manual
         confirmation action. Wait for `order.status.changed` with `status=completed`, or poll for
         `completed`. The provider's report confirms delivery to the recipient. If you omitted the
-        preference on the quote, use the quoted mode and the actions on the order.
+        preference on the quote, follow `allowed_actions` and handle `completed` whenever it arrives.
 
         On a delayed order, follow the consent and payout flow and treat `completed` as the
         confirmation that the fiat actually reached the customer. See Webhooks →
@@ -9919,9 +9913,9 @@ components:
         has_fiat_settlement_notification:
           type: boolean
           description: |
-            Optional. `true` requires an offer that can confirm delivery automatically. `false`
-            requires an offer that supports manual confirmation. Omit the field to use the
-            provider's default flow. The selected preference carries into initiation and rematching.
+            Optional. `true` requires an offer with automatic confirmation. `false` requires an
+            offer that supports manual confirmation. Omit the field to use the offer's default flow.
+            An explicit preference applies during initiation and offer reselection before acceptance.
         partner_fee_pct:
           type: string
           pattern: '^[0-9]+(\.[0-9]+)?$'
@@ -10035,9 +10029,9 @@ components:
         has_fiat_settlement_notification:
           type: boolean
           description: |
-            Whether fiat delivery will be confirmed automatically for the quoted offer. If the
-            request chose a mode, this is that mode. With the field omitted on the request, this
-            reports the matched offer's default. Check the order response after acceptance.
+            Whether the quote advertises automatic delivery confirmation. An explicit request
+            chooses the confirmation mode. If you omitted the preference, follow the order's
+            `allowed_actions` after acceptance and handle its `completed` status.
           example: true
         recipient_context:
           type: object
@@ -10393,13 +10387,13 @@ components:
         has_fiat_settlement_notification:
           type: boolean
           description: |
-            Whether delivery is confirmed automatically for this order. A quote that explicitly
-            requests `true` reserves automatic confirmation. For an instant order in that mode,
-            wait for the provider to report delivery instead of calling `confirm-fiat-received`.
-            With manual confirmation, call `confirm-fiat-received` once you know fiat was delivered.
-            Before provider acceptance this field reflects the explicit quote preference, or `false`
-            if omitted. After acceptance it reports the selected order's mode. A delayed settlement
-            (T+1) order always reads `true` from acceptance and refuses manual confirmation.
+            Whether this order advertises automatic delivery confirmation. On an instant order whose
+            quote explicitly requested `true`, wait for the provider to report delivery. With explicit `false`,
+            confirm manually once you know fiat arrived and `allowed_actions` offers the action.
+            If you omitted the preference, follow `allowed_actions` and handle `completed` whenever
+            it arrives. Before provider acceptance this field reflects the explicit quote preference,
+            or `false` if omitted. A delayed settlement (T+1) order always reads `true` from
+            acceptance and refuses manual confirmation.
           example: true
         created_at:
           type: string
