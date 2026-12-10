@@ -35,7 +35,7 @@ Export this key only if your server creates deposit pages or payment links itsel
 
 If the step shows **Ask for the key** instead, the export is not turned on for your account yet. Press it to write to Unigox. Once the export is on, the same step shows **Export private key**.
 
-This key can move your whole balance. A copied key cannot be revoked. Keep it in a secrets store on the server that signs, never in browser code or a repository, and never send it to anyone, Unigox included. Keep the wallet's balance low: move the money you collect out regularly.
+This key can move your whole balance. Keep it in a secrets store on the server that signs, never in browser code or a repository. Keep the wallet's balance low: move the money you collect out regularly. A copied key cannot be revoked: never send it to anyone, Unigox included.
 
 ## Create a signed payment link
 

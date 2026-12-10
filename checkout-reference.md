@@ -215,7 +215,7 @@ These five requests have no request limit of their own today. That can change: t
 
 **Do I need the API key or the private key?** For payments on your website, the API key. For a server that creates deposit pages or payment links itself, or reads your payment history, your wallet's private key. For work by hand in the portal, neither. [Which key your server needs](https://developers.unigox.com/tutorials/crypto-checkout#which-key-your-server-needs) lists every task.
 
-**Why does my server need the key of my whole wallet?** For your website it does not. Deposit pages, signed links and your payment history need the wallet's own signature, and Unigox has no narrower key for them. Keep the wallet's balance low and the key in a secrets store ([Export the private key](https://developers.unigox.com/tutorials/crypto-checkout-links#export-the-private-key)).
+**Does my server need the key of my whole wallet?** Not for your website: orders need only your API key. Deposit pages, signed links and your payment history need the wallet's own signature, and Unigox has no narrower key for them. Keep the wallet's balance low and the key in a secrets store ([Export the private key](https://developers.unigox.com/tutorials/crypto-checkout-links#export-the-private-key)).
 
 **Can my customer pay from an exchange?** Yes, if the exchange can withdraw the chosen coin on the chosen network. The customer covers the withdrawal fee. If the exchange takes the fee out of the amount, a shortfall within the allowance still counts as paid.
 
