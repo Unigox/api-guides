@@ -31,6 +31,8 @@ Export this key only if your server creates deposit pages or payment links itsel
 3. Press **Export**. A secure window of Privy, the service that keeps your wallet, opens.
 4. Press **Copy key** there and store the key on the server that signs. Unigox does not see the key.
 
+<figure><img src="assets/crypto-processing/export-key.gif" alt="Exporting the wallet's private key: Developers, Confirm payments on your server, Export private key, the Unigox wallet on Wallet details, Export, then the Privy window with Copy key"><figcaption><p>Exporting the private key from Developers (the balance and addresses are blurred).</p></figcaption></figure>
+
 If the step shows **Ask for the key** instead, the export is not turned on for your account yet. Press it to write to Unigox. Once the export is on, the same step shows **Export private key**.
 
 This key can move your whole balance. A copied key cannot be revoked. Keep it in a secrets store on the server that signs, never in browser code or a repository, and never send it to anyone, Unigox included. Keep the wallet's balance low: move the money you collect out regularly.
