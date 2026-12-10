@@ -24,7 +24,7 @@ Every answer is `{status, code, details?, data?}`: `code` is the HTTP status, `d
 
 ## Authentication
 
-A signed request is EIP-712 typed data, signed with the private key of your Unigox wallet. `wallet` is always your wallet: the one that owns the addresses and receives the payments, never the payer's. History returns the payments into and out of your own wallet. These requests need no API key and no Unigox login.
+A signed request is EIP-712 typed data, signed with the private key of your Unigox wallet ([Export the private key](https://developers.unigox.com/tutorials/crypto-checkout-links#export-the-private-key)). `wallet` is always your wallet: the one that owns the addresses and receives the payments, never the payer's. History returns the payments into and out of your own wallet. These requests need no API key and no Unigox login.
 
 The signing domain for address requests:
 

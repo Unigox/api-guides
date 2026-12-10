@@ -12,7 +12,7 @@ Fulfil an order only after your server has checked with Unigox that the payment 
 | --- | --- | --- | --- |
 | [Read the order](#read-the-order) | Orders your server creates for your website | Your API key and the order's `id` | Every payment that counts for the order, and its status |
 | [Check the transfers your page reports](#check-the-transfers-your-page-reports) | Payment links | Three values kept with the link: its reference, its address IDs and your wallet address. Nothing secret. | The transfers the checkout told your page about |
-| [Read your payment history](#read-your-payment-history) | Payment links and deposit pages | Your wallet's private key | Every payment to the link's addresses, also the ones made while no page was open |
+| [Read your payment history](#read-your-payment-history) | Payment links and deposit pages | Your wallet's private key ([Export the private key](https://developers.unigox.com/tutorials/crypto-checkout-links#export-the-private-key)) | Every payment to the link's addresses, also the ones made while no page was open |
 | Look in the portal | Everything | Nothing | Every payment, in **Payments**: for checking by hand |
 
 Unigox sends no payment notifications yet: [Payment notifications](https://developers.unigox.com/tutorials/crypto-checkout-reference#payment-notifications). Run your check in two places: when the customer returns to your site, and in a job that reads, every few minutes, every order whose status is not final yet ([What counts for an order](#what-counts-for-an-order)).

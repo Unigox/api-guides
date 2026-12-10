@@ -16,11 +16,24 @@ The API has its own names for three things this guide talks about. The reference
 
 ## Before you start
 
-- **Your wallet's private key.** Your server signs every request on this page with the private key of your Unigox wallet. These requests take no API key. Ask for the key under **Developers → Confirm payments on your server → Ask for the key**. Once Unigox enables export for you, your account settings show **Export Private Key**. This key can move your whole balance. Keep it in a secrets store on the server that signs, never in browser code or a repository. Keep the wallet's balance low: move the money you collect out regularly.
+- **Your wallet's private key.** Your server signs every request on this page with the private key of your Unigox wallet. These requests take no API key. Unigox turns the export on for your account on request, then you export the key yourself in the portal: [Export the private key](#export-the-private-key).
 - **The API address and the environment.** **Developers → Environment** shows the **API address** (`UNIGOX_PAYMENTS_API` below) and the environment. Sign `"production"` when you call the production address, and `"staging"` when you call a test account's.
 - **Node.js 20 or later and [viem](https://viem.sh)**, for the examples. Any language that can sign EIP-712 typed data works.
 
 <figure><img src="assets/crypto-processing/developers.gif" alt="Developers in the portal: the integrations, Confirm payments on your server with its steps, and Environment with the API address and your Unigox wallet"><figcaption><p>Developers in the portal (sample data).</p></figcaption></figure>
+
+### Export the private key
+
+Export this key only if your server creates deposit pages or payment links itself, or reads your payment history. Unigox accepts those requests only with the signature of the wallet that receives the payments, and the private key makes that signature. Payments on your website do not need it: they use the API key. [Which key your server needs](https://developers.unigox.com/tutorials/crypto-checkout#which-key-your-server-needs) lists every task with its key.
+
+1. In the portal, open **Developers → Confirm payments on your server**, or **Developers → Receive customer deposits**.
+2. Under **2. With your wallet's key**, press **Export private key**. Your Unigox wallet opens over the page, on **Wallet details**.
+3. Press **Export**. A secure window of Privy, the service that keeps your wallet, opens.
+4. Press **Copy key** there and store the key on the server that signs. Unigox does not see the key.
+
+If the step shows **Ask for the key** instead, the export is not turned on for your account yet. Press it to write to Unigox. Once the export is on, the same step shows **Export private key**.
+
+This key can move your whole balance. A copied key cannot be revoked. Keep it in a secrets store on the server that signs, never in browser code or a repository, and never send it to anyone, Unigox included. Keep the wallet's balance low: move the money you collect out regularly.
 
 ## Create a signed payment link
 

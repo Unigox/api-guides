@@ -25,7 +25,7 @@ When the payer chooses to pay with crypto, your page asks your own server for an
 
 **Before you start:**
 
-- **Your partner API key**, on your server as `UNIGOX_API_KEY`. You create it in the portal under **Crypto processing → Checkout**, step **3. Create the order on your server**. [Get your API key](https://developers.unigox.com/tutorials/crypto-checkout#get-your-api-key) shows the steps, how to check the key with one request and how to replace it. Keep the key on your server, never in a web page or a repository.
+- **Your partner API key**, on your server as `UNIGOX_API_KEY`. It is the only key this page needs ([Which key your server needs](https://developers.unigox.com/tutorials/crypto-checkout#which-key-your-server-needs)). You create it in the portal under **Crypto processing → Checkout**, step **3. Create the order on your server**. [Get your API key](https://developers.unigox.com/tutorials/crypto-checkout#get-your-api-key) shows the steps, how to check the key with one request and how to replace it. Keep the key on your server, never in a web page or a repository.
 - **The portal open while you sell.** The portal keeps 10 free payment addresses of each address type and adds more only while **Crypto processing** is open in a browser, signed in as the account whose wallet receives the payments. Each order takes one of each type. With the portal closed your server can create 10 orders; the next answers `409 no_free_addresses` until the portal is open again or an address has rested 24 hours after its order. Open it once before your first order: see [Limits](https://developers.unigox.com/tutorials/crypto-checkout-reference#limits).
 
 The request, with your order number and total:

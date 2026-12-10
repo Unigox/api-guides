@@ -12,7 +12,7 @@ Your own page then has to do everything the checkout does:
 - handle payments that are short, late or too large;
 - confirm the payment on your server.
 
-You need your wallet's private key ([Deposit pages and signed links](https://developers.unigox.com/tutorials/crypto-checkout-links#before-you-start)). The guide's terms are in [Words this guide uses](https://developers.unigox.com/tutorials/crypto-checkout-reference#words-this-guide-uses).
+You need your wallet's private key ([Export the private key](https://developers.unigox.com/tutorials/crypto-checkout-links#export-the-private-key)). The guide's terms are in [Words this guide uses](https://developers.unigox.com/tutorials/crypto-checkout-reference#words-this-guide-uses).
 
 ## How it works
 

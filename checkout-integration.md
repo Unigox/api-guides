@@ -15,8 +15,8 @@ This page shows how to open crypto processing for your business, the shortest wa
 | Give a customer permanent addresses to top up a balance | None | [Give a customer deposit addresses](#give-a-customer-deposit-addresses) |
 | Take payments on your website: a **Pay with crypto** button, the checkout inside your page, or a payment page | A few lines on your page and one request on your server, with your API key | [Your website in four steps](#your-website-in-four-steps), then [Website checkout](https://developers.unigox.com/tutorials/crypto-checkout-embed) |
 | Mark orders paid on your server | One request with your API key | [Confirm payments](https://developers.unigox.com/tutorials/crypto-checkout-confirm) |
-| Create deposit pages, or payment links that stay open longer than 7 days, from your server | Server code and your wallet's key | [Deposit pages and signed links](https://developers.unigox.com/tutorials/crypto-checkout-links) |
-| Build your own payment page | Server and page code, and your wallet's key | [Your own payment page](https://developers.unigox.com/tutorials/crypto-payments) |
+| Create deposit pages, or payment links that stay open longer than 7 days, from your server | Server code and your wallet's private key | [Deposit pages and signed links](https://developers.unigox.com/tutorials/crypto-checkout-links) |
+| Build your own payment page | Server and page code, and your wallet's private key | [Your own payment page](https://developers.unigox.com/tutorials/crypto-payments) |
 | Check your integration before real customers pay | None | [Test and go live](https://developers.unigox.com/tutorials/crypto-checkout-testing) |
 
 ## How a payment works
@@ -53,12 +53,42 @@ To take payments from the portal you need only **Crypto processing in your busin
 - **Your partner API key.** Your server sends it in the `X-API-Key` header to create and read orders, at `https://api.unigox.com`. [Get your API key](#get-your-api-key) shows where to create it, how to check it and how to replace it. Keep it on your server, never in a web page or a repository.
 - **The portal open while you sell.** The portal keeps 10 free payment addresses of each address type and adds more only while **Crypto processing** is open in a browser, signed in as the account whose wallet receives the payments. Each order takes one of each type. With the portal closed your server can create 10 orders; the next answers `409 no_free_addresses` until the portal is open again or an address has rested 24 hours after its order ([Limits](https://developers.unigox.com/tutorials/crypto-checkout-reference#limits)).
 
-Deposit pages, links your server signs and your payment history need two more things:
+Deposit pages, links your server signs and your payment history need two other things:
 
-- **The API address**, which **Developers → Environment** shows as **API address**. It can change, so keep it in your configuration, not in your code. The examples call it `UNIGOX_PAYMENTS_API`.
-- **Your wallet's private key**, to sign those requests. Unigox gives you the key on request (**Developers → Confirm payments on your server → Ask for the key**). This key can move your whole balance. Keep it in a secrets store on the server that signs, never in browser code or a repository. Keep the wallet's balance low: move the money you collect out regularly. **Developers → Environment** shows your wallet's address as **Your Unigox wallet**.
+- **Your wallet's private key**, to sign those requests ([Export the private key](https://developers.unigox.com/tutorials/crypto-checkout-links#export-the-private-key)).
+- **The API address**, which **Developers → Environment** shows as **API address**. It can change, so keep it in your configuration, not in your code. The examples call it `UNIGOX_PAYMENTS_API`. The same place shows your wallet's address as **Your Unigox wallet**.
+
+Not sure which key is yours? See [Which key your server needs](#which-key-your-server-needs).
 
 Unigox sends no payment notifications yet: [Payment notifications](https://developers.unigox.com/tutorials/crypto-checkout-reference#payment-notifications).
+
+## Which key your server needs
+
+Crypto processing has two keys, for different tasks. For payments on your website you need only the **API key**. The **private key** of your Unigox wallet is for a server that creates deposit pages or payment links itself, or reads your payment history. If you do everything by hand in the portal, you need neither.
+
+| What you want to do | Key |
+| --- | --- |
+| Create payment links, invoices and deposit pages in the portal, and follow them in **Payments** | None |
+| Check on your server the transfers your page reports | None |
+| Take payments on your website: create, read and close orders | API key |
+| Keep your customers' names and emails with their orders | API key |
+| Create a deposit page for each customer from your server | Private key |
+| Create payment links from your server that stay open longer than an order (7 days) | Private key |
+| Reserve addresses for a payment page you build yourself | Private key |
+| Read your payment history from your server | Private key |
+
+If your server does tasks of both kinds, it needs both keys. One does not work in place of the other.
+
+**Why there are two.** An order uses a payment address the portal has already prepared for your wallet, so Unigox only has to know which business is asking: the API key says that. A deposit page or a signed link reserves a new address for your wallet, and the history shows every payment in and out of the wallet. Unigox accepts those requests only with the wallet's own signature, and only the private key can make it.
+
+| | API key | Private key |
+| --- | --- | --- |
+| How your server uses it | Sends it in the `X-API-Key` header | Signs each request with it and sends only the signature, never the key |
+| Where the requests go | `https://api.unigox.com` | The **API address** in **Developers → Environment** |
+| Where you get it | **Checkout → Payment button → Create API key** ([Get your API key](#get-your-api-key)) | **Developers → Confirm payments on your server → Export private key**, once Unigox has turned the export on for your account ([Export the private key](https://developers.unigox.com/tutorials/crypto-checkout-links#export-the-private-key)) |
+| If someone else gets it | Create a new key: the old one stops at once ([If the key leaks](#if-the-key-leaks)) | They can move the wallet's whole balance, and the key cannot be replaced. Move the money out at once and write to support@unigox.com |
+
+Do not export the private key unless a task in the table needs it.
 
 ## The portal
 
@@ -328,7 +358,7 @@ When the payer chooses to pay with crypto, your page asks your own server for an
 
 **Before you start:**
 
-- **Your partner API key**, on your server as `UNIGOX_API_KEY`. You create it in the portal under **Crypto processing → Checkout**, step **3. Create the order on your server**. [Get your API key](https://developers.unigox.com/tutorials/crypto-checkout#get-your-api-key) shows the steps, how to check the key with one request and how to replace it. Keep the key on your server, never in a web page or a repository.
+- **Your partner API key**, on your server as `UNIGOX_API_KEY`. It is the only key this page needs ([Which key your server needs](https://developers.unigox.com/tutorials/crypto-checkout#which-key-your-server-needs)). You create it in the portal under **Crypto processing → Checkout**, step **3. Create the order on your server**. [Get your API key](https://developers.unigox.com/tutorials/crypto-checkout#get-your-api-key) shows the steps, how to check the key with one request and how to replace it. Keep the key on your server, never in a web page or a repository.
 - **The portal open while you sell.** The portal keeps 10 free payment addresses of each address type and adds more only while **Crypto processing** is open in a browser, signed in as the account whose wallet receives the payments. Each order takes one of each type. With the portal closed your server can create 10 orders; the next answers `409 no_free_addresses` until the portal is open again or an address has rested 24 hours after its order. Open it once before your first order: see [Limits](https://developers.unigox.com/tutorials/crypto-checkout-reference#limits).
 
 The request, with your order number and total:
@@ -1103,7 +1133,7 @@ Fulfil an order only after your server has checked with Unigox that the payment 
 | --- | --- | --- | --- |
 | [Read the order](#read-the-order) | Orders your server creates for your website | Your API key and the order's `id` | Every payment that counts for the order, and its status |
 | [Check the transfers your page reports](#check-the-transfers-your-page-reports) | Payment links | Three values kept with the link: its reference, its address IDs and your wallet address. Nothing secret. | The transfers the checkout told your page about |
-| [Read your payment history](#read-your-payment-history) | Payment links and deposit pages | Your wallet's private key | Every payment to the link's addresses, also the ones made while no page was open |
+| [Read your payment history](#read-your-payment-history) | Payment links and deposit pages | Your wallet's private key ([Export the private key](https://developers.unigox.com/tutorials/crypto-checkout-links#export-the-private-key)) | Every payment to the link's addresses, also the ones made while no page was open |
 | Look in the portal | Everything | Nothing | Every payment, in **Payments**: for checking by hand |
 
 Unigox sends no payment notifications yet: [Payment notifications](https://developers.unigox.com/tutorials/crypto-checkout-reference#payment-notifications). Run your check in two places: when the customer returns to your site, and in a job that reads, every few minutes, every order whose status is not final yet ([What counts for an order](#what-counts-for-an-order)).
@@ -1475,11 +1505,24 @@ The API has its own names for three things this guide talks about. The reference
 
 ## Before you start
 
-- **Your wallet's private key.** Your server signs every request on this page with the private key of your Unigox wallet. These requests take no API key. Ask for the key under **Developers → Confirm payments on your server → Ask for the key**. Once Unigox enables export for you, your account settings show **Export Private Key**. This key can move your whole balance. Keep it in a secrets store on the server that signs, never in browser code or a repository. Keep the wallet's balance low: move the money you collect out regularly.
+- **Your wallet's private key.** Your server signs every request on this page with the private key of your Unigox wallet. These requests take no API key. Unigox turns the export on for your account on request, then you export the key yourself in the portal: [Export the private key](#export-the-private-key).
 - **The API address and the environment.** **Developers → Environment** shows the **API address** (`UNIGOX_PAYMENTS_API` below) and the environment. Sign `"production"` when you call the production address, and `"staging"` when you call a test account's.
 - **Node.js 20 or later and [viem](https://viem.sh)**, for the examples. Any language that can sign EIP-712 typed data works.
 
 <figure><img src="assets/crypto-processing/developers.gif" alt="Developers in the portal: the integrations, Confirm payments on your server with its steps, and Environment with the API address and your Unigox wallet"><figcaption><p>Developers in the portal (sample data).</p></figcaption></figure>
+
+### Export the private key
+
+Export this key only if your server creates deposit pages or payment links itself, or reads your payment history. Unigox accepts those requests only with the signature of the wallet that receives the payments, and the private key makes that signature. Payments on your website do not need it: they use the API key. [Which key your server needs](https://developers.unigox.com/tutorials/crypto-checkout#which-key-your-server-needs) lists every task with its key.
+
+1. In the portal, open **Developers → Confirm payments on your server**, or **Developers → Receive customer deposits**.
+2. Under **2. With your wallet's key**, press **Export private key**. Your Unigox wallet opens over the page, on **Wallet details**.
+3. Press **Export**. A secure window of Privy, the service that keeps your wallet, opens.
+4. Press **Copy key** there and store the key on the server that signs. Unigox does not see the key.
+
+If the step shows **Ask for the key** instead, the export is not turned on for your account yet. Press it to write to Unigox. Once the export is on, the same step shows **Export private key**.
+
+This key can move your whole balance. A copied key cannot be revoked. Keep it in a secrets store on the server that signs, never in browser code or a repository, and never send it to anyone, Unigox included. Keep the wallet's balance low: move the money you collect out regularly.
 
 ## Create a signed payment link
 
@@ -2324,6 +2367,7 @@ Each word has one meaning on every page. The last column is its name in the API,
 | Order | One payment your server asks Unigox to take: an amount in USD, your order number and, if you like, your customer. Your server creates it with your API key. Every payment on your website is a new order. | `POST /api/v1/partner/crypto/orders`; its `id` is `ord_…` |
 | Order token | What opens an order's checkout: `o_` and the 24 characters of the order's `id`. It only names the order. Anyone who has it can open the order's payment page. | `token`; the payment page is `payUrl` |
 | API key | Your partner key. Your server sends it in the `X-API-Key` header to create and read orders. The key is 64 characters, 0-9 and a-f, and is shown once when you create it in the portal ([Get your API key](https://developers.unigox.com/tutorials/crypto-checkout#get-your-api-key)). Never put it in a web page. | `X-API-Key` |
+| Private key | The key of your Unigox wallet. Your server signs with it to create deposit pages and payment links and to read your payment history; orders do not need it ([Which key your server needs](https://developers.unigox.com/tutorials/crypto-checkout#which-key-your-server-needs)). It can move the wallet's whole balance. Never send it to anyone. | Makes the `signature` of a signed request |
 | Customer | Your own id for a buyer, with an optional name and email, kept for your records. | `customer` |
 | Payment link | A link for one payment that you make in the portal or that your server signs: `https://www.unigox.com/pay/{token}`. Its token holds the amount, the reference and the payment addresses. | The token: [The link format](https://developers.unigox.com/tutorials/crypto-checkout-links#the-link-format) |
 | Checkout | What the payer sees when an order or a payment link opens: on a Unigox page (the payment page), in a window over your page, or inside your page. | `checkout.js` |
@@ -2523,9 +2567,9 @@ These five requests have no request limit of their own today. That can change: t
 
 **Do I need a developer?** Not for payment links, invoices or deposit pages made in the portal. You need one to take payments on your website (your server creates an order for each payment) and to confirm payments on your server.
 
-**Is there an API key?** Yes, for orders. Your server creates and reads orders with your partner API key, which you create in the portal ([Get your API key](https://developers.unigox.com/tutorials/crypto-checkout#get-your-api-key)). Showing the checkout needs nothing secret. Deposit pages and links your server signs itself, and your payment history, use your wallet's private key instead ([Deposit pages and signed links](https://developers.unigox.com/tutorials/crypto-checkout-links)).
+**Do I need the API key or the private key?** For payments on your website, the API key. For a server that creates deposit pages or payment links itself, or reads your payment history, your wallet's private key. For work by hand in the portal, neither. [Which key your server needs](https://developers.unigox.com/tutorials/crypto-checkout#which-key-your-server-needs) lists every task.
 
-**Does my server need the key of my whole wallet?** Not for your website: orders need only your API key. Your wallet's private key is needed only to create deposit pages or links from your server, or to read your payment history. Unigox has no narrower key for those. Keep the wallet's balance low and the key in a secrets store.
+**Why does my server need the key of my whole wallet?** For your website it does not. Deposit pages, signed links and your payment history need the wallet's own signature, and Unigox has no narrower key for them. Keep the wallet's balance low and the key in a secrets store ([Export the private key](https://developers.unigox.com/tutorials/crypto-checkout-links#export-the-private-key)).
 
 **Can my customer pay from an exchange?** Yes, if the exchange can withdraw the chosen coin on the chosen network. The customer covers the withdrawal fee. If the exchange takes the fee out of the amount, a shortfall within the allowance still counts as paid.
 
