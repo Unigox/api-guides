@@ -1,0 +1,71 @@
+name: Publish reviewed partner fee guides
+
+# This one-off release publishes only the PR 113 fee paragraphs. It does not
+# publish the repository's unrelated Unreleased documentation or API spec.
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact reviewed main commit to run
+        required: true
+        type: string
+      publish:
+        description: Publish the two pages after validation (false is read-only)
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Share the existing guide publisher's lock; never overlap GitBook changes.
+concurrency:
+  group: memo-guides
+  cancel-in-progress: false
+
+jobs:
+  partner-fee-guides:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Verify the reviewed commit and frozen publication sources
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_SHA" =~ ^[a-f0-9]{40}$ ]]
+          test "$GITHUB_SHA" = "$EXPECTED_SHA"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          sha256sum --check <<'SHA256'
+          b1f72b1b4bc7a400a66a166a2f9b5a9556f4201f6fc88bca4561e5e9a70b65aa  non-custodial-customers.md
+          eca89f82d3cdad56f07ed55d294d3618a020c241e60dab429653f8fbe6f0f0f4  api-reference/funding-your-wallet.md
+          fcddf9d38ce123968a0af72a3501286ca3f2cba691a304339aaaa87406f3466b  scripts/publish-partner-fee-guides.mjs
+          9c98da79c671ec8474c5b22080730a41ca7e09943e28fcb728102805b499c64d  scripts/partner-fee-guide-patch.json
+          3fe4fbbdf5a95b479c8d7171856d1b9c5901a1a496f4efcd572606f01ebef908  scripts/publish-partner-fee-guides.test.mjs
+          7f9411f4c02f56f2626bee7bc8996d0a07d1afb18d8d4eecbfb235cccfce3de8  scripts/fixtures/partner-fee-guides-20261212.json
+          SHA256
+      - name: Test the scoped publisher
+        run: node --test scripts/publish-partner-fee-guides.test.mjs
+      - name: Read and prepare only the two reviewed guide pages
+        env:
+          GITBOOK_TOKEN: ${{ secrets.GITBOOK_TOKEN }}
+          GITBOOK_SPACE: ${{ vars.GITBOOK_SPACE }}
+        run: node scripts/publish-partner-fee-guides.mjs --dry-run "$RUNNER_TEMP/partner-fee-guides/plan.json"
+      - name: Save the public-content publication plan
+        uses: actions/upload-artifact@v4
+        with:
+          name: partner-fee-guide-plan
+          path: ${{ runner.temp }}/partner-fee-guides/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Publish and verify only the two reviewed guide pages
+        if: ${{ inputs.publish }}
+        env:
+          GITBOOK_TOKEN: ${{ secrets.GITBOOK_TOKEN }}
+          GITBOOK_SPACE: ${{ vars.GITBOOK_SPACE }}
+        run: node scripts/publish-partner-fee-guides.mjs --publish "$RUNNER_TEMP/partner-fee-guides/plan.json"
