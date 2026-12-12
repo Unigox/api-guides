@@ -1,10 +1,25 @@
 # Changelog
 
+Notable changes to the Unigox partner API, newest first.
+
 ## Unreleased
 
 **Personal widget fees.** The upcoming personal widget belongs to a user account and does not require a partner account. Its fee, receiving address and public key are managed separately from company widgets and explicit Partner API fees. See [Personal widget settings](./integration-guide/partner-integration-instructions.md#personal-widget-settings).
 
 **Fiat accounts a customer also uses on UNIGOX.** A customer who is verified with you and with UNIGOX can use the same EUR account from their UNIGOX wallet. The EUR balance line of such an account adds `spendable`, `reserved` and `held`, which together equal `available`. `pay-from-balance` is limited by `spendable`, and an amount above it is refused whole. The new `fiat_account.balance.changed` event says when to read the account again. Accounts that are not shared do not change. See [When the customer also uses the account on UNIGOX](./fiat-accounts.md#when-the-customer-also-uses-the-account-on-unigox).
+
+**Crypto processing: orders for your website, payment links, invoices and customer deposit addresses.**
+
+- [The crypto processing guide](./checkout-integration.md), on one page. On the developer site it is six pages: [Get started](./checkout-quickstart.md), [Add checkout to your website](./checkout-embed.md), [Confirm payments on your server](./checkout-confirm.md), [Deposit pages and signed links from your server](./checkout-links.md), [Test and go live](./checkout-testing.md) and [Reference](./checkout-reference.md).
+- Orders for your website: your server creates an order for each payment with your API key (`POST /api/v1/partner/crypto/orders`, with your order number, the amount in USD and, if you like, your customer), opens the checkout with the order's `token` or sends the payer to its `payUrl`, and reads the order to confirm the payment (`GET /api/v1/partner/crypto/orders/{id}`: `status`, `received`, `payments`). Orders can be closed, and customers created and read. The same `reference` with the same amount returns the same order. An order takes one address of each type from the addresses the portal keeps ready, and the address rests 24 hours after the order ends. See [Add checkout to your website](./checkout-embed.md) and the operations under **Crypto Processing** in the API reference.
+- Payment links and invoices in the business portal, with no code: share a link by URL, email or QR code, follow it in **Payment links** and **Payments**, and export both as CSV.
+- Customer deposit addresses: a permanent payment page for each customer, made in the portal (**Deposit addresses**) or from your server (section "Create a deposit page for a customer" of [Deposit pages and signed links from your server](./checkout-links.md)).
+- The wallet's private key, for a server that signs its own requests: once Unigox has turned the export on for your account, export it in the portal under **Developers → Confirm payments on your server → Export private key**. See "Export the private key" in [Deposit pages and signed links from your server](./checkout-links.md).
+- [Link check](./checkout-links.md): an endpoint that confirms an address belongs to your link before your own payment page shows it. It needs no signature.
+- [Build your own payment page](./crypto-payments.md), for a product the checkout cannot fit, such as a mobile app. Write the reference text as `<your order reference> · <amount> USD`, so the portal can tell paid from underpaid.
+- Address reuse: wait 7 days (was 24 hours) after the reservation of a payment paid in full has ended, and never reuse the address of an open, partly paid or unpaid order.
+- The API reference is now "API reference: crypto processing" (`api-reference/payment-addresses` on the developer site, formerly `api-reference/bridge-payments`). It adds the payment views of history and the link check.
+- Crypto processing is in early access: Unigox turns it on for your business. Until your business is verified, you can create orders, payment links, invoices and deposit addresses while it has received less than 1,000 USD in total. Once it has, new orders are refused with `403 merchant_unverified_limit` and you cannot create links, invoices or deposit addresses until it is verified; payments to the ones you already created still arrive. Payment notifications stay off: your server reads each order with your API key, and checks a payment link's payments from their public status, with no key. How payments are credited does not change.
 
 ## 2026-11-06
 
@@ -29,7 +44,15 @@ unpublished. See [Collecting deposits into your operating account](./fiat-accoun
 
 Partner KYC status responses add `rejection_reasons` from the customer’s own verification session. Existing `rejection_reason` and `provider_messages` fields remain available.
 
-Notable changes to the Unigox partner API, newest first.
+## 2026-10-29
+
+**Crypto payments: when to sign a callback, and every error and status explained.** [Accept crypto payments on EVM, TON, Solana and Tron](./crypto-payments.md) and its [API reference](./api-reference/payment-addresses.md) cover payment addresses with invoice references, credited to your Unigox balance.
+
+- A callback URL is optional. Sign one only when `GET /config` reports callbacks available (`memoLimits.maxCallbackUrlBytes` above 0 and at least one `webhookKeys` entry); otherwise sign `""` and confirm payments through wallet history.
+- The error tables now list `validation_callback_url_invalid`, the memo text errors, 413 and 500, and a new table covers `GET /transaction`: `validation_invalid_quote_id`, `validation_invalid_log_index`, `from_tx_not_found` and `not_fetched`.
+- Transaction status lists all its fields and every `status` and `subStatus` value. Only `DONE` / `COMPLETED` without `refund` is a credit.
+- Lists of an address's reservations: an omitted `status` returns reservations in every status, and an exactly full last page still returns a cursor.
+- Reuse a payment address only after its invoice was paid in full and 24 hours have passed.
 
 ## 2026-10-26
 
@@ -107,13 +130,13 @@ See [Paying an off-ramp through the account](./fiat-accounts.md#paying-an-off-ra
 - A change applies to orders created after it; an order keeps the fee wallet it was created with.
 - Only the markup moves. Off-ramp orders are still funded from, and refunded to, your partner wallet (for an `external_wallet` customer, the customer's address). The markup of other on-ramp orders is withheld at send-out and stays in your partner wallet.
 
-**Bridge refusals are 4xx.** A withdrawal quote, or an on-ramp send-out, to an address the destination chain cannot pay returns `400 INVALID_REQUEST` with `error.details.reason`. An amount too small to bridge returns `422 AMOUNT_TOO_LOW`: either the bridge refused it (`error.details.reason`), or the bridge fee would exceed 2% of the amount (`error.details.bridge_fee`, `estimated_minimum_amount`, `max_fee_pct`). Both returned `500` before.
+**Cross-chain transfer refusals are 4xx.** A withdrawal quote, or an on-ramp send-out, to an address the destination chain cannot pay returns `400 INVALID_REQUEST` with `error.details.reason`. An amount too small to bridge returns `422 AMOUNT_TOO_LOW`: either the bridge refused it (`error.details.reason`), or the bridge fee would exceed 2% of the amount (`error.details.bridge_fee`, `estimated_minimum_amount`, `max_fee_pct`). Both returned `500` before.
 
-**Funding your wallet has its own page.** [Funding your wallet](./api-reference/funding-your-wallet.md) describes the deposit addresses Unigox keeps for your partner wallet on other chains, the tokens each chain accepts, and how a deposit is credited on XAI. It was previously covered only under third-party payouts.
+**Funding your wallet has its own page.** [Funding your wallet](./api-reference/funding-your-wallet.md) describes your wallet's funding addresses, which Unigox keeps for your partner wallet on other chains, the tokens each chain accepts, and how a deposit is credited on XAI. It was previously covered only under third-party payouts.
 
 ## 2026-10-15
 
-**`authorize-crypto-transfer` checks the signature before relaying.** A `forward_request` not signed by `forward_request.from`, with a `deadline` in the past, or with a `nonce` that is not the signer's current forwarder nonce, returns `400 INVALID_REQUEST` and nothing is relayed. Such a request was relayed before and failed as `502 TRANSACTOR_ERROR`. If a relayed request failed without moving funds, a new signed request for the same order is accepted.
+**`authorize-crypto-transfer` checks the signature before forwarding.** A `forward_request` not signed by `forward_request.from`, with a `deadline` in the past, or with a `nonce` that is not the signer's current forwarder nonce, returns `400 INVALID_REQUEST` and nothing is relayed. Such a request was relayed before and failed as `502 TRANSACTOR_ERROR`. If a relayed request failed without moving funds, a new signed request for the same order is accepted.
 
 **Payout base rate.** A payout estimate or quote may include `fee_breakdown.payout_base_rate`: the conversion rate before the licensed partner's costs and margin, when that licensed partner publishes it, for instant and T+1 offers. Use it to show the recipient amount and one combined fee without charging the fee twice. It is omitted when the rate is not known or is out of date; its absence does not mean there is no margin. Existing amounts and the meaning of `fiat_rail_fee` do not change.
 
@@ -161,7 +184,7 @@ See [Paying an off-ramp through the account](./fiat-accounts.md#paying-an-off-ra
 **Non-custodial customers.** A customer created with `wallet_type: external_wallet` holds their crypto at their own EVM address and signs every movement of it; your partner wallet does not hold or sign for it. Ask Unigox to switch the mode on for your partner account. See [Non-custodial customers](./non-custodial-customers.md).
 
 - **Link once.** `POST /users/{user_uuid}/wallet/challenge` returns a Sign-In with Ethereum message; the customer signs it with `personal_sign` and you submit it to `POST /users/{user_uuid}/wallet`. The address is fixed from then on.
-- **Deposit addresses of their own** on EVM chains, Solana, Tron and TON, credited to the customer's address on XAI. `GET /users/{user_uuid}/wallet` shows the balance; `wallet.deposit.received` fires on each credit.
+- **Customer wallet addresses of their own** on EVM chains, Solana, Tron and TON, credited to the customer's address on XAI. `GET /users/{user_uuid}/wallet` shows the balance; `wallet.deposit.received` fires on each credit.
 - **Orders.** On an off-ramp the customer signs the escrow funding and any refund, and refunds land on their own address. On an on-ramp the crypto is released to the customer's address and your partner fee to your partner wallet, in the same transaction.
 - **Withdrawals** to any supported chain, signed by the customer, gas paid by Unigox: `POST /users/{user_uuid}/withdrawals/quote`, then `POST /users/{user_uuid}/withdrawals`. `wallet.withdrawal.status.changed` follows each one. Deposits and withdrawals need no KYC; orders do.
 - New error codes: `FEATURE_NOT_ENABLED`, `WALLET_NOT_LINKED`, `WALLET_ALREADY_LINKED`, `WALLET_TYPE_MISMATCH`, `INVALID_SIGNATURE`, `CHALLENGE_EXPIRED`, `CUSTOMER_NOT_FOUND`, `WITHDRAWAL_NOT_FOUND`, `ADDRESS_CAP_REACHED`, `BALANCE_UNAVAILABLE`, `DEPOSIT_ADDRESSES_UNAVAILABLE`, `DEPOSIT_ADDRESS_ALLOCATION_UNKNOWN`, `DEPOSIT_ADDRESS_NOT_WATCHED`, `BRIDGE_UNAVAILABLE`.
