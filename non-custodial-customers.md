@@ -200,6 +200,10 @@ webhooks cover USDT and USDC on XAI. Credits that arrive through the bridge
 on XAI, an on-ramp release or a refund shows in the balance but sends no wallet
 webhook; follow those through the order webhooks.
 
+Deposits into XAI have no Bridge service fee: one supported external token
+credits one corresponding XAI token. The sending wallet or exchange may still
+charge its own network or withdrawal fee.
+
 ### 4. Off-ramp
 
 Quote and initiate as for a `partner_wallet` customer
@@ -318,11 +322,33 @@ bridge.
 }
 ```
 
-Bridging to another chain costs a fee, deducted from what arrives: `to_amount`
-shows the result. A quote whose fee would exceed 2% of the amount is refused with
-`422 AMOUNT_TOO_LOW`. On Solana the fee includes opening the destination's token
-account when it has none, so the first withdrawal to a fresh address needs a
-larger amount than later ones.
+Bridging to another chain costs a fee, deducted from what arrives: `amount` is
+the input taken from the XAI wallet, and `to_amount` is what the recipient gets.
+The quote's `fee` includes the Bridge service fee and any passed-through route,
+swap or destination account-opening costs. A quote whose total fee would exceed
+2% of the input amount is refused with `422 AMOUNT_TOO_LOW`. On Solana, opening
+the destination's token account can make the first withdrawal to a fresh address
+need a larger amount than later ones.
+
+#### Minimum amounts with fixed Bridge fees
+
+A fixed service fee alone requires an input value of at least `fee / 0.02` to
+fit the 2% limit. For the following General-tier fee amounts, the fee-only
+floors are:
+
+| Destination | Fixed Bridge service fee | Minimum bridge input value before other costs |
+| --- | ---: | ---: |
+| Tron | $0.60 | $30.00 |
+| Ethereum | $0.25 | $12.50 |
+
+These floors apply when the listed fees are in use; the current quote is the
+authority for your partner's pricing. They are USD values of the **input being
+bridged**, not recipient amounts or an assumption that one token is worth one
+dollar. The fee is converted using the quoted token price, with token-precision
+rounding. Any passed-through route, swap or account-opening cost raises the
+input needed to stay within 2%, so these figures do not guarantee acceptance.
+On an `AMOUNT_TOO_LOW` response, use `estimated_minimum_amount`, when provided,
+as an estimate and request a new quote for the chosen amount.
 
 The quote is valid for 10 minutes. Have the customer sign `forward_request`
 with `eip712_domain`, unchanged (`eth_signTypedData_v4`), before `expires_at`,
@@ -377,9 +403,10 @@ decimals than the token has is refused with `400 INVALID_REQUEST`.
 
 ## What stays the same
 
-API key, recipients, payment details, quotes, order statuses, order webhooks,
-your markup and Unigox fees. No new Unigox fee is introduced; a withdrawal
-carries only the bridge and network cost shown in its quote's `fee`.
+API key, recipients, payment details, quotes, order statuses, order webhooks
+and your markup. Using an `external_wallet` adds no separate custody fee; a
+withdrawal carries the Bridge service fee and actual costs shown in its quote's
+`fee`.
 
 ## Webhooks
 

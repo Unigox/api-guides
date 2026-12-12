@@ -24,6 +24,23 @@ by an EIP-712 signature you produce.
 The practical consequence: **an empty balance stops every off-ramp order and
 payout**, not just the next one. Keep the wallet funded ahead of demand.
 
+## Before offering an on-ramp send-out
+
+The same [2% Bridge cost limit and fixed-fee minimums](../non-custodial-customers.md#minimum-amounts-with-fixed-bridge-fees)
+apply to an order-bound send-out. Its input is the crypto released to your
+partner wallet **after your withheld partner fee**, not the order's fiat amount
+or the recipient's final amount. For example, a $0.60 Tron service fee needs at
+least $30 of bridge input, and a $0.25 Ethereum service fee needs at least
+$12.50, before any additional route, swap or account-opening costs.
+
+`GET /orders/{order_id}/bridge-authorization-parameters` obtains and checks the
+bridge quote only after the order's crypto has been released. An amount that
+exceeds the 2% cost limit can therefore be refused with `422 AMOUNT_TOO_LOW`
+**after the customer has paid**. That refusal does not reverse the completed
+purchase or move the crypto out of the XAI wallet. Account for the destination's
+minimum before collecting payment, and handle a refused send-out instead of
+promising delivery based only on the on-ramp quote.
+
 ## Where to see your wallet
 
 Sign in to unigox.com with your partner account and open **My Wallet**. It shows
