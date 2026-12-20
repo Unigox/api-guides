@@ -79,3 +79,17 @@ test('unselected attachments or assets outside this article collection do not re
   assert.equal(calls.length, 1)
   await assert.rejects(submit('site/content/guide/media/base.png'), /attachment/)
 })
+
+test('media paths in prose, example code and external links are not attachments', async () => {
+  const { backend, calls } = editor()
+  const path = 'site/content/guide/user-guides/safety.md'
+  const raw = [
+    '# Instructions', 'POST /media/upload', '[another site](https://example.org/media/render.png)',
+    'Use /media/base.png.', '[link](/guide/media/download.png)',
+    '```md', '![Sample](/media/sample.png)', '```',
+    '~~~html', '<img src="/media/other-example.png">', '~~~',
+    '![Original](/media/base.png)',
+  ].join('\n')
+  await backend.persistEntry({ dataFiles: [{ path, raw }], assets: [] }, { useWorkflow: true })
+  assert.equal(calls.length, 1)
+})

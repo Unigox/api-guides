@@ -1,4 +1,4 @@
-import { managedMedia, withPicture } from './article.mjs'
+import { articleImages, managedMedia, withPicture } from './article.mjs'
 
 // A standalone Decap media action is not covered by editorial_workflow.
 // Keep these convenience checks in addition to protected main with no bypass.
@@ -19,7 +19,7 @@ export function startReviewedEditor(cms, config, publishedMedia) {
       // Decap deduplicates drafts by blob ID. Two names for identical bytes
       // can otherwise drop the first upload while its Markdown survives.
       const available = new Set(publishedMedia)
-      const referenced = new Set(entry.dataFiles[0].raw.match(/\/media\/[a-zA-Z0-9_.-]+/g) ?? [])
+      const referenced = articleImages(entry.dataFiles[0].raw)
       for (const { path } of entry.assets) {
         const url = '/media/' + path.slice(prefix.length)
         if (!path.startsWith(prefix) || !managedMedia(url) || available.has(url) || !referenced.has(url)) {
