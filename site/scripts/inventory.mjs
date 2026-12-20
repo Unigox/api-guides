@@ -6,6 +6,13 @@ import { referenceFor } from './reference.mjs'
 
 const read = (root, file) => readFile(new URL(file, root), 'utf8')
 
+// Guide checks out this renderer with its own articles. The developer build stands alone.
+export function verificationSpaces(space = process.env.DOCS_SPACE ?? 'developers') {
+  if (space === 'developers') return ['developers']
+  if (space === 'guide') return ['guide', 'developers']
+  throw new Error('Set DOCS_SPACE to developers or guide')
+}
+
 export async function buildInventory(space) {
   if (!['developers', 'guide'].includes(space)) throw new Error('Set DOCS_SPACE to developers or guide')
   const root = new URL('../content/' + space + '/', import.meta.url)

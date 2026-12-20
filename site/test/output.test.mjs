@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildInventory } from '../scripts/inventory.mjs'
+import { buildInventory, verificationSpaces } from '../scripts/inventory.mjs'
 import { artifacts, verifyLinks } from '../scripts/output.mjs'
 import { sha256 } from '../scripts/contract.mjs'
 import { operationPayload } from '../scripts/payload.mjs'
 import { localMedia } from '../scripts/output.mjs'
 
-const spaces = await Promise.all(['guide', 'developers'].map(buildInventory))
+const spaces = await Promise.all(verificationSpaces().map(buildInventory))
 
 test('resolve all same-site and cross-site article links, assets and anchors', async () => {
   await verifyLinks(spaces)

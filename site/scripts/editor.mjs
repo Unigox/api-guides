@@ -28,7 +28,7 @@ export function editorConfig({ space, pages }, mode) {
     file: 'site/content/' + space + '/' + p.slug + '.md', fields,
   }))
   return { ...common, publish_mode: 'editorial_workflow',
-    backend: { name: 'github', repo: 'Unigox/api-guides', branch: 'main',
+    backend: { name: 'github', repo: space === 'guide' ? 'Unigox/guide' : 'Unigox/api-guides', branch: 'main',
       base_url: base(space), auth_endpoint: 'editor-auth', auth_scope: 'public_repo' },
     collections: [{ name: 'articles', label: 'Articles', delete: false, publish: false, format: 'yaml-frontmatter', files }] }
 }

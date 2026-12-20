@@ -22,7 +22,7 @@ function editor() {
     registerEventListener({ name, handler }) { assert.equal(name, 'preSave'); preSave = handler },
     init({ config }) {
       assert.notEqual(config.backend.name, 'github')
-      assert.equal(config.backend.repo, 'Unigox/api-guides')
+      assert.equal(config.backend.repo, 'Unigox/guide')
       assert.equal(config.collections[0].format, 'yaml-frontmatter')
       assert.equal(config.collections[0].publish, false)
       assert.equal(config.collections[0].files[0].fields.some(field => field.widget === 'image'), true)
