@@ -5,7 +5,7 @@ import { parse } from 'parse5'
 import { parse as yaml } from 'yaml'
 import assert from 'node:assert/strict'
 import { buildInventory } from './inventory.mjs'
-import { base, localMedia, redirects, routesFor } from './output.mjs'
+import { artifacts, base, localMedia, redirects, routesFor } from './output.mjs'
 import { sha256 } from './contract.mjs'
 import { serve } from '../server/site.mjs'
 
@@ -39,8 +39,13 @@ try {
   assert.deepEqual([...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(m => m[1]), routes.map(r => r.url))
   assert.equal(xml, await text('/sitemap-pages.xml'))
   const llms = await text('/llms.txt')
+  const expected = await artifacts(inventory)
+  assert.equal(sha256(expected.files.get('llms-full.txt')), manifest.documents)
   assert.equal(sha256(await text('/llms-full.txt')), manifest.documents)
-  assert.ok(JSON.parse(await text('/search.json')))
+  const index = JSON.parse(await text('/search.json'))
+  assert.equal(index.docs.count, routes.length)
+  assert.deepEqual(Object.values(index.docs.docs).map(row => row.url).sort(), routes.map(r => r.path).sort())
+  for (const slug of Object.keys(legacy)) assert.ok(routes.some(r => r.slug === slug), 'Missing legacy page: ' + slug)
   const assets = new Set(localMedia(inventory))
   let bookmarks = 0
   for (const [i, route] of routes.entries()) {
@@ -81,6 +86,12 @@ try {
   } else {
     await request('/openapi.json', 404, { method: 'HEAD' })
   }
+  const list = await request('/mcp', 200, { method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }) })
+  const tools = (await list.json()).result.tools
+  assert.deepEqual(tools.map(t => t.name).sort(), ['get_page', 'search_docs'])
+  assert.ok(tools.every(t => t.annotations.readOnlyHint && !t.annotations.openWorldHint))
   const mcp = await request('/mcp', 200, { method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call',

@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      previous:
+        description: Previously approved api-guides revision (40 hex characters)
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -52,7 +57,7 @@ jobs:
       - name: Compare release to previous pin; separately report unreleased work
         if: matrix.space == 'developers'
         env:
-          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before || inputs.previous }}
         run: |
           set -euo pipefail
           mkdir -p reports

@@ -14,7 +14,17 @@ async function handleMcp(req, res, origin, tools) {
   let size = 0
   const parts = []
   function rejectSize() {
-    res.writeHead(413, { Connection: 'close' }).end()
+    // Consume a short, bounded tail for clients already finishing an upload.
+    // A disconnected client must not throw from a later stream error.
+    if (res.destroyed || res.writableEnded) return
+    const timer = setTimeout(finish, 200)
+    function finish() {
+      clearTimeout(timer)
+      if (!res.destroyed && !res.writableEnded) res.writeHead(413, { Connection: 'close' }).end()
+    }
+    if (req.readableEnded || req.destroyed) return finish()
+    req.once('close', finish)
+    req.once('end', finish)
     req.resume()
   }
   if (Number(req.headers['content-length']) > maxBody) return rejectSize()
@@ -66,6 +76,8 @@ export async function serve(root, { port, preview = true }) {
     files(req, res, () => res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' }).end(missing))
   }
   const server = createServer({ requestTimeout: 15000, headersTimeout: 10000 }, (req, res) => {
+    req.on('error', () => res.destroy())
+    res.on('error', () => res.destroy())
     function fail() {
       if (res.destroyed || res.writableEnded) return
       try {

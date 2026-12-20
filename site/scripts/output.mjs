@@ -47,7 +47,12 @@ export async function verifyLinks(spaces) {
       if (!stats?.isFile()) throw new Error('Missing local media: ' + path)
       targets.set(base(space) + path, {})
     }
-    routesFor(inventory).forEach(({ url }, i) => targets.set(url, pages[i]))
+    routesFor(inventory).forEach(({ url, markdownUrl }, i) => {
+      targets.set(url, pages[i])
+      targets.set(markdownUrl, pages[i])
+    })
+    targets.set(base(space) + '/index.md', pages[0])
+    if (release) targets.set(base(space) + '/authentication.md', pages.find(p => p.slug === 'basics/authentication'))
     if (release) targets.set(base(space) + '/openapi.json', {})
     for (const [from, to] of Object.entries(redirects(inventory))) {
       const target = targets.get(base(space) + to)
@@ -61,8 +66,7 @@ export async function verifyLinks(spaces) {
       for (const link of links) {
         const url = new URL(link, base(space) + '/' + slug)
         if (!spaces.some(s => url.origin === base(s.space))) continue
-        const path = url.pathname.replace(/\/+$/, '').replace(/\.md$/, '').replace(/^\/index$/, '')
-        const target = targets.get(url.origin + (path || '/'))
+        const target = targets.get(url.origin + url.pathname)
         const id = decodeURIComponent(url.hash.slice(1))
         if (!target) throw new Error('Broken link in ' + slug + ': ' + link)
         if (id && !target.toc?.some(item => item.id === id) && !target.aliases?.includes(id)) {

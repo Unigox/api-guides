@@ -16,6 +16,12 @@ test('resolve all same-site and cross-site article links, assets and anchors', a
   copy[0].pages[0].links.pop()
   copy[0].pages[0].links.push('https://developers.unigox.com/authentication.md', '/index.md')
   await verifyLinks(copy)
+  for (const link of ['/index', 'https://developers.unigox.com/openapi.json.md',
+    'https://developers.unigox.com/basics/authentication.md/']) {
+    copy[0].pages[0].links.push(link)
+    await assert.rejects(verifyLinks(copy), /Broken link/)
+    copy[0].pages[0].links.pop()
+  }
 })
 
 for (const inventory of spaces) {
