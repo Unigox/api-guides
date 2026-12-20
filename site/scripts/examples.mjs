@@ -4,7 +4,7 @@ import { visit } from 'unist-util-visit'
 
 const parser = unified().use(remarkParse)
 const credential = /-----BEGIN [\w ]*PRIVATE KEY-----|(?:x-api-key|authorization|client_secret|api[_-]?key)\b["']?\s*[:=]\s*["']?(?:bearer\s+)?[\w.+/=-]{16,}|\b(?:ghp_|github_pat_|sk_live_)\w{16,}/i
-export function checkExamples(slug, markdown, operations, digest) {
+export function checkExamples(slug, markdown, operations) {
   if (credential.test(markdown) || credential.test(markdown.replaceAll('\\_', '_'))) throw new Error('Potential credential in ' + slug)
   visit(parser.parse(markdown), 'code', node => {
     if (node.lang?.toLowerCase() !== 'json') return
@@ -25,11 +25,6 @@ export function checkExamples(slug, markdown, operations, digest) {
         expected.every((part,i) => part === target[i] || (/^\{[^}]+\}$/.test(part) &&
           /^(?:\{[\w-]+\}|(?:(?:business|retail)_)?\d+|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i.test(target[i])))
     })
-    // The pinned November contract quotes this path verbatim inside an error response.
-    // Do not generate an operation for it or permit the exception in any new artifact.
-    if (!known && slug === 'api-reference/operations/confirmfiatreceived' &&
-        digest === 'b82c634751bf1f61b9d57ae999567917fc004d92fa2f01bc5254a7da2cc61d6a' &&
-        method === 'POST' && path === '/api/v1/partner/orders/{order_id}/settlement-consent') continue
     if (!known) throw new Error('Reference to unpublished method in ' + slug + ': ' + method + ' ' + path)
   }
 }

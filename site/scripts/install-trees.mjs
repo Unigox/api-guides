@@ -1,5 +1,6 @@
 import { lstat, readFile, rename, rm } from 'node:fs/promises'
 import { basename, join } from 'node:path'
+import { inspectOptionalFile } from './files.mjs'
 
 const directories = [['public', 'docs-manifest.json'], ['generated', 'docs.json']]
 
@@ -9,7 +10,7 @@ export async function installTrees(temp, root = '.', move = rename) {
   if (!/^\.site-build-[a-zA-Z0-9]{6}$/.test(basename(temp)) || !(await lstat(temp)).isDirectory()) {
     throw new Error('Invalid staging directory')
   }
-  async function check(path, marker, optional = false) {
+  async function verifyGeneratedTree(path, marker, optional = false) {
     const dir = await lstat(path).catch(e => {
       if (optional && e.code === 'ENOENT') return null
       throw e
@@ -17,7 +18,7 @@ export async function installTrees(temp, root = '.', move = rename) {
     if (!dir) return false
     if (dir.isDirectory()) {
       const file = join(path, marker)
-      const metadata = await lstat(file).catch(() => null)
+      const metadata = await inspectOptionalFile(file)
       if (metadata?.isFile()) {
         const { documents, routes, space } = JSON.parse(await readFile(file, 'utf8'))
         if (/^[0-9a-f]{64}$/.test(documents) && Array.isArray(routes) && ['guide', 'developers'].includes(space)) return true
@@ -27,9 +28,9 @@ export async function installTrees(temp, root = '.', move = rename) {
   }
   const plan = []
   for (const [dir, marker] of directories) {
-    await check(join(temp, dir), marker)
+    await verifyGeneratedTree(join(temp, dir), marker)
     const target = join(root, dir)
-    const existed = await check(target, marker, true)
+    const existed = await verifyGeneratedTree(target, marker, true)
     plan.push({ target, staged: join(temp, dir), backup: join(temp, 'previous-' + dir), existed })
   }
   const undo = []

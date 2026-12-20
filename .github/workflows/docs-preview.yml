@@ -5,11 +5,6 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      previous:
-        description: Previously approved api-guides revision (40 hex characters)
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -54,10 +49,10 @@ jobs:
       - run: npm run typecheck
       - name: Check final HTML, legacy bookmarks, downloads, index and read-only MCP
         run: node scripts/smoke.mjs "$DOCS_SPACE"
-      - name: Compare release to previous pin; separately report unreleased work
+      - name: Compare release to last verified publication; separately report unreleased work
         if: matrix.space == 'developers'
         env:
-          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before || inputs.previous }}
+          BEFORE: ${{ vars.PARTNER_DOCS_PUBLISHED_REVISION || 'gitbook' }}
         run: |
           set -euo pipefail
           mkdir -p reports

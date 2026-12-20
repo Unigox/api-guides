@@ -1,4 +1,4 @@
-import { lstat } from 'node:fs/promises'
+import { inspectOptionalFile, managedMedia } from './files.mjs'
 import { initSimpleSearch } from 'fumadocs-core/search/server'
 import { stringify } from 'yaml'
 
@@ -29,7 +29,7 @@ export function localMedia({ space, pages }) {
     for (const link of links) {
       const { pathname, origin } = new URL(link, base(space) + '/' + slug)
       if (origin === base(space) && pathname.startsWith('/media/')) {
-        if (!/^\/media\/[a-zA-Z0-9_-]+\.(png|jpe?g|gif|webp)$/i.test(pathname)) throw new Error('Invalid media: ' + link)
+        if (!managedMedia(pathname)) throw new Error('Invalid media: ' + link)
         paths.add(pathname)
       }
     }
@@ -43,7 +43,7 @@ export async function verifyLinks(spaces) {
     const { pages, space, release } = inventory
     for (const path of localMedia(inventory)) {
       const file = new URL('../content/' + space + path, import.meta.url)
-      const stats = await lstat(file).catch(() => null)
+      const stats = await inspectOptionalFile(file)
       if (!stats?.isFile()) throw new Error('Missing local media: ' + path)
       targets.set(base(space) + path, {})
     }

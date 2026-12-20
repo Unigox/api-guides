@@ -29,6 +29,6 @@ export async function buildInventory(space) {
   }
   if (new Set(pages.map(page => page.slug)).size !== pages.length) throw new Error('Duplicate public URL')
   const operations = release ? operationIndex(release.spec) : []
-  for (const page of pages) checkExamples(page.slug, page.markdown, operations, release?.digest)
+  for (const page of pages) checkExamples(page.slug, page.markdown, operations)
   return { pages, space, release }
 }

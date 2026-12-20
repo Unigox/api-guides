@@ -33,3 +33,17 @@ Optional browser editor: add `DOCS_EDITOR=demo` at build time and open `/admin/`
 `release.json` selects the immutable public source commit, source checksum and normalized JSON checksum. Do not point it at unreleased work. `node scripts/compare.mjs` reports draft differences, not approval. Confirm API owner evidence, gateway parity, compatibility and rollout before updating the pin. Preserve operation IDs and redirects on rename. Reference groups use the first tag; unmatched or duplicate tags fail closed. Edit contract and navigation sources, never generated endpoints. A breaking diff requires an explicit migration decision and a separately reviewed release path.
 
 Both spaces export `sitemap.xml`, `llms.txt`, `llms-full.txt`, per-page Markdown, search and read-only HTTP MCP at `/mcp` and `/~gitbook/mcp`. The developer site also exports `/openapi.json`, `/docs/swagger.yaml` and `/authentication.md`. The lightweight runtime serves static files and exposes only two MCP tools: `search_docs` and `get_page`. No application session or partner credentials are needed.
+
+The initial migration pin removes one obsolete 409 **example** pointing to a method not in that release and supplies the original missing liquidity ID. The response schema is unchanged. Remove the November-only override when advancing to a new independently verified source. Compatibility uses the last **published** docs revision, never the latest merge. During migration the default is the frozen GitBook contract. Set `PARTNER_DOCS_PUBLISHED_REVISION` to the verified 40-character site commit after the first cutover, update only after verifying a later publication, and restore on rollback. An unreadable revision fails the build.
+
+### Try the read-only MCP service
+
+POST JSON-RPC to either MCP path. With the local preview running:
+
+```sh
+curl -sS http://127.0.0.1:8787/mcp \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  --data '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_docs","arguments":{"query":"authentication"}}}'
+```
+
+The response contains `result.content` with text blocks (titles, links and excerpts). For a full page, use `get_page` with `{"path":"/"}` and optionally the returned next `offset`. Unknown paths return `{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"Unknown published page."}],"isError":true}}`. Protocol errors use JSON-RPC `error.code` and `error.message`. Invalid origin, method, body over 32 KiB and media type return HTTP 403, 405, 413 and 415 respectively, with empty bodies.

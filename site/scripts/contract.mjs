@@ -94,6 +94,15 @@ export async function releasedContract(pin) {
   const source = await sourceBytes(pin.commit)
   if (sha256(source) !== pin.sha256) throw new Error('OpenAPI checksum mismatch')
   const spec = parseContract(source)
+  // The November 6 artifact contains an example directing partners to an unpublished operation.
+  // Drop only that example, never the 409 response, its schema or the documented status rules.
+  if (pin.omitHeldT1Example) {
+    if (pin.sha256 !== 'c11ca247cea2627f43eb31198241705cd2b35d09de829df1cd35beb443a02f40') {
+      throw new Error('Review obsolete November example override')
+    }
+    const operation = spec.paths['/api/v1/partner/orders/{order_id}/confirm-fiat-received'].post
+    delete operation.responses[409].content['application/json'].examples.t1_order
+  }
   await SwaggerParser.validate(structuredClone(spec), { resolve: { external: false } })
   const json = JSON.stringify(spec, null, 2) + '\n'
   const digest = sha256(json)

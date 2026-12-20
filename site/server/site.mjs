@@ -78,16 +78,23 @@ export async function serve(root, { port, preview = true }) {
   const server = createServer({ requestTimeout: 15000, headersTimeout: 10000 }, (req, res) => {
     req.on('error', () => res.destroy())
     res.on('error', () => res.destroy())
-    function fail() {
+    function fail(error) {
       if (res.destroyed || res.writableEnded) return
+      // Do not log request content, headers, query strings or SDK messages.
+      const badRequest = error instanceof URIError || error?.code === 'ERR_INVALID_URL'
+      if (!badRequest) {
+        const category = error instanceof TypeError ? 'type' : error instanceof SyntaxError ? 'syntax' : 'handler'
+        console.error('Documentation request failed', { site: manifest.space, category })
+      }
       try {
-        if (!res.headersSent) res.writeHead(400)
+        if (!res.headersSent) res.writeHead(badRequest ? 400 : 500)
         res.end()
       } catch {
+        // The socket may have closed while we were sending the error response.
         res.destroy()
       }
     }
-    try { Promise.resolve(respond(req, res)).catch(fail) } catch { fail() }
+    try { Promise.resolve(respond(req, res)).catch(fail) } catch (error) { fail(error) }
   })
   server.listen(port, '127.0.0.1')
   await once(server, 'listening')

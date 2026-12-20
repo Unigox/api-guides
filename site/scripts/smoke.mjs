@@ -40,9 +40,17 @@ try {
   assert.equal(xml, await text('/sitemap-pages.xml'))
   const llms = await text('/llms.txt')
   const expected = await artifacts(inventory)
+  function verifyNovemberScope(bytes) {
+    if (inventory.release?.commit !== 'e8d2a763f5347da24df8f6c35d8b4d67749b411b') return
+    for (const draft of ['/settlement-consent', '/api/v1/partner/crypto/orders', '/api/v1/partner/crypto/customers']) {
+      assert.ok(!bytes.includes(draft), 'Held method in release: ' + draft)
+    }
+  }
+  verifyNovemberScope(expected.files.get('llms-full.txt'))
   assert.equal(sha256(expected.files.get('llms-full.txt')), manifest.documents)
   assert.equal(sha256(await text('/llms-full.txt')), manifest.documents)
   const index = JSON.parse(await text('/search.json'))
+  verifyNovemberScope(JSON.stringify(index))
   assert.equal(index.docs.count, routes.length)
   assert.deepEqual(Object.values(index.docs.docs).map(row => row.url).sort(), routes.map(r => r.path).sort())
   for (const slug of Object.keys(legacy)) assert.ok(routes.some(r => r.slug === slug), 'Missing legacy page: ' + slug)
@@ -51,6 +59,8 @@ try {
   for (const [i, route] of routes.entries()) {
     const page = inventory.pages[i]
     const html = await text(route.path)
+    verifyNovemberScope(html)
+    verifyNovemberScope(page.markdown)
     let headings = 0
     const canonicals = [], ids = []
     walk(parse(html), (name, attr) => {
@@ -80,6 +90,7 @@ try {
   await request('/definitely-not-a-page', 404, { method: 'HEAD' })
   if (inventory.release) {
     const json = await text('/openapi.json')
+    verifyNovemberScope(json)
     assert.equal(sha256(json), inventory.release.digest)
     assert.equal(manifest.contract, inventory.release.digest)
     assert.deepEqual(JSON.parse(json), yaml(await text('/docs/swagger.yaml')))

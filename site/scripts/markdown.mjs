@@ -7,6 +7,7 @@ import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
 import rehypeStringify from 'rehype-stringify'
 import { visit } from 'unist-util-visit'
 import GithubSlugger from 'github-slugger'
+import { managedMedia } from './files.mjs'
 
 const safeMarkdown = unified()
   .use(remarkParse)
@@ -45,7 +46,7 @@ export function renderMarkdown(markdown, legacy = []) {
       toc.push({ id, title, depth: Number(tagName.slice(1)) })
     }
     if (tagName === 'img') {
-      if (!/^\/media\/[a-zA-Z0-9_-]+\.(png|jpe?g|gif|webp)$/i.test(properties.src)) throw new Error('Unmanaged image in article')
+      if (!managedMedia(properties.src)) throw new Error('Unmanaged image in article')
       properties.loading = 'lazy'
       properties.decoding = 'async'
       links.push(properties.src)
