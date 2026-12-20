@@ -1,6 +1,6 @@
 import { lstat } from 'node:fs/promises'
 
-export const managedMedia = path => /^\/media\/[a-zA-Z0-9_-]+\.(png|jpe?g|gif|webp)$/i.test(path)
+export { managedMedia } from './article.mjs'
 
 export async function inspectOptionalFile(path) {
   try {
