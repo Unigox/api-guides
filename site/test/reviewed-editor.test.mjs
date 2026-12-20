@@ -81,6 +81,28 @@ test('unselected attachments or assets outside this article collection do not re
   await assert.rejects(submit('site/content/guide/media/base.png'), /attachment/)
 })
 
+test('a reopened article can edit prose and add a second draft image without dropping either file', async () => {
+  const { backend, calls, save } = editor()
+  const options = { useWorkflow: true }
+  const draft = (raw, ...names) => ({
+    dataFiles: [{ path: 'site/content/guide/user-guides/safety.md', raw }],
+    assets: names.map(name => ({ path: 'site/content/guide/media/' + name })),
+  })
+  const first = save({ body: '# Safety', picture: '/media/a.png', description: 'First' })
+  await backend.persistEntry(draft(first.body, 'a.png'), options)
+  // Decap rehydrates the branch diff as draft media when the entry is reopened.
+  const second = save({ ...first, picture: '/media/b.png', description: 'Second' })
+  await backend.persistEntry(draft(second.body, 'a.png', 'b.png'), options)
+  const edited = save({ body: second.body.replace('Safety', 'Account safety') })
+  const current = draft(edited.body, 'a.png', 'b.png')
+  await backend.persistEntry(current, options)
+  assert.equal(calls.length, 3)
+  assert.deepEqual(calls.at(-1), [current, options])
+  // A referenced path alone is not proof of an attachment.
+  await assert.rejects(backend.persistEntry(draft(edited.body, 'b.png'), options), /missing image/)
+  assert.equal(calls.length, 3)
+})
+
 test('media paths in prose, example code and external links are not attachments', async () => {
   const { backend, calls } = editor()
   const path = 'site/content/guide/user-guides/safety.md'
