@@ -1,9 +1,9 @@
 // Optional static distribution. No GitHub token, remote editing proxy or secret belongs in the site.
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { base } from './output.mjs'
+import { base, localMedia } from './output.mjs'
 
 const source = 'https://registry.npmjs.org/decap-cms/-/decap-cms-3.19.0.tgz'
 const integrity = 'YEoz7xv9WPxM+T6ZAeV2/3axyChLyZQn9/od1HC1EFV2PtGI+uSfC995VVZmhd3RD+xV00CxEB8QO2T3VUgRXQ=='
@@ -16,6 +16,12 @@ export function editorConfig({ space, pages }, mode) {
     collections: [{ name: 'demo', label: 'Practice only · resets on reload', folder: 'demo', create: true,
       fields: [{ name: 'title', label: 'Practice title', widget: 'string' }, ...fields] }] }
   if (mode !== 'github') throw new Error('Unknown editor mode')
+  fields.push(
+    { name: 'picture', label: 'Add an image at the end of the article', widget: 'image', required: false,
+      allow_multiple: false, choose_url: false, hint: 'Use a new filename. Upload from here, not the standalone Media menu.' },
+    { name: 'description', label: 'Image description', widget: 'string', required: false,
+      hint: 'Required when adding an image. Plain text, without brackets.' },
+  )
   const files = pages.filter(p => !p.endpoint && !p.models && !p.tags && p.slug !== 'changelog' &&
     !p.slug.startsWith('api-reference/')).map(p => ({
     name: p.slug.replaceAll('/', '__'), label: p.title,
@@ -24,7 +30,7 @@ export function editorConfig({ space, pages }, mode) {
   return { ...common, publish_mode: 'editorial_workflow',
     backend: { name: 'github', repo: 'Unigox/api-guides', branch: 'main',
       base_url: base(space), auth_endpoint: 'editor-auth', auth_scope: 'public_repo' },
-    collections: [{ name: 'articles', label: 'Articles', delete: false, files }] }
+    collections: [{ name: 'articles', label: 'Articles', delete: false, publish: false, format: 'yaml-frontmatter', files }] }
 }
 
 export async function buildEditor(inventory, target, mode) {
@@ -48,6 +54,16 @@ export async function buildEditor(inventory, target, mode) {
   await writeFile(join(target, 'index.html'), '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">' +
     '<title>Unigox documentation editor</title></head><body><script>window.CMS_MANUAL_INIT=true</script>' +
-    '<script src="/admin/decap-cms.js"></script><script src="/admin/init.js"></script></body></html>')
-  await writeFile(join(target, 'init.js'), 'window.CMS.init({config:' + JSON.stringify(config) + '});\n')
+    '<script src="/admin/decap-cms.js"></script><script type="module" src="/admin/init.js"></script></body></html>')
+  const json = JSON.stringify(config)
+  let init = 'window.CMS.init({config:' + json + '});\n'
+  if (mode === 'github') {
+    for (const file of ['article.mjs', 'reviewed-editor.mjs']) {
+      await copyFile(new URL(file, import.meta.url), join(target, file))
+    }
+    const media = JSON.stringify([...localMedia(inventory)])
+    init = 'import { startReviewedEditor } from "./reviewed-editor.mjs";\nstartReviewedEditor(window.CMS,' +
+      json + ', ' + media + ');\n'
+  }
+  await writeFile(join(target, 'init.js'), init)
 }

@@ -28,6 +28,16 @@ The preview check installs both dependency trees explicitly with scripts disable
 
 Optional browser editor: add `DOCS_EDITOR=demo` at build time and open `/admin/` to practice. This is a throwaway test backend; reload discards all entries. No editor ships by default. For GitHub editing use a separate `DOCS_EDITOR=github` build **only after** configuring a trusted, same-origin Decap OAuth bridge at `/editor-auth` and its callback. This repository does not provision OAuth. Authorize only approved GitHub editors. Never expose a client secret to the browser. Confirm a practice PR, review and preview before enabling access. Editors can propose prose changes but not edit generated pages in the CMS.
 
+### Reviewed article and screenshot workflow
+
+The connected editor is **draft-only**. Before enabling it, protect `main` against direct pushes, require PR review and both preview jobs, and remove any bypass for the editor account. Browser checks prevent accidental writes in the normal UI, not direct use of GitHub. Test again on a protected repository before granting real editors access.
+
+1. Open the article. Keep its title line, working links, existing figures and code blocks intact. Edit the text in Markdown with the preview open.
+2. To add a screenshot, use **Choose an image inside the article**. Use a new filename (letters, digits, hyphens or underscores; PNG, JPEG, GIF or WebP). Add a plain-text description. Save adds it to the end of the article. Reopen to move the resulting Markdown line. Reuse an existing path instead of uploading identical bytes under a second name. If a new file from a different PR isn't known yet, wait for the next editor build.
+3. Use **Save** for the draft, then inspect the preview and changed files together in the GitHub PR. Do not include real customer data or secrets: draft PRs in this repository are public. Use a reviewed Git change for deletion or replacement of existing media.
+
+Standalone Media uploads normally skip the editorial workflow and write directly to the repository's default branch. This build refuses them, along with standalone deletes, direct saves and browser merges. Never enable the editor merely because a local or demo test passed.
+
 ## Contract and machine-readable outputs
 
 `release.json` selects the immutable public source commit, source checksum and normalized JSON checksum. Do not point it at unreleased work. `node scripts/compare.mjs` reports draft differences, not approval. Confirm API owner evidence, gateway parity, compatibility and rollout before updating the pin. Preserve operation IDs and redirects on rename. Reference groups use the first tag; unmatched or duplicate tags fail closed. Edit contract and navigation sources, never generated endpoints. A breaking diff requires an explicit migration decision and a separately reviewed release path.
