@@ -45,5 +45,9 @@ for (const page of pages) {
   await save('generated/pages/' + page.slug + '.json', JSON.stringify(page))
 }
 
+if (process.env.DOCS_EDITOR) {
+  const { buildEditor } = await import('./editor.mjs')
+  await buildEditor(inventory, join(temp, 'public/admin'), process.env.DOCS_EDITOR)
+}
 await installTrees(temp)
 console.log(space, routes.length, 'pages, content digest', root.documents)
