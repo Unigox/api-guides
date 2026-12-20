@@ -1,6 +1,9 @@
 // Pass just the operation and its transitive component references to the browser.
 export function operationPayload(spec, { path, method }) {
   const { paths, components: all, ...root } = spec
+  if (!paths[path]?.[method] || typeof paths[path][method] !== 'object') {
+    throw new Error('Missing operation: ' + method + ' ' + path)
+  }
   const { parameters, servers } = paths[path]
   const item = { parameters, servers, [method]: paths[path][method] }
   const components = { securitySchemes: all?.securitySchemes }

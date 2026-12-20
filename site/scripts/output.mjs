@@ -23,10 +23,30 @@ export function routesFor({ space, pages }) {
   })
 }
 
+export function localMedia({ space, pages }) {
+  const paths = new Set()
+  for (const { slug, links } of pages) {
+    for (const link of links) {
+      const { pathname, origin } = new URL(link, base(space) + '/' + slug)
+      if (origin === base(space) && pathname.startsWith('/media/')) {
+        if (!/^\/media\/[a-zA-Z0-9_-]+\.(png|jpe?g|gif|webp)$/i.test(pathname)) throw new Error('Invalid media: ' + link)
+        paths.add(pathname)
+      }
+    }
+  }
+  return paths
+}
+
 export async function verifyLinks(spaces) {
   const targets = new Map()
   for (const inventory of spaces) {
     const { pages, space, release } = inventory
+    for (const path of localMedia(inventory)) {
+      const file = new URL('../content/' + space + path, import.meta.url)
+      const stats = await lstat(file).catch(() => null)
+      if (!stats?.isFile()) throw new Error('Missing local media: ' + path)
+      targets.set(base(space) + path, {})
+    }
     routesFor(inventory).forEach(({ url }, i) => targets.set(url, pages[i]))
     if (release) targets.set(base(space) + '/openapi.json', {})
     for (const [from, to] of Object.entries(redirects(inventory))) {
@@ -41,15 +61,12 @@ export async function verifyLinks(spaces) {
       for (const link of links) {
         const url = new URL(link, base(space) + '/' + slug)
         if (!spaces.some(s => url.origin === base(s.space))) continue
-        if (url.pathname.startsWith('/media/') && url.origin === base(space)) {
-          const file = new URL('../content/' + space + url.pathname, import.meta.url)
-          if (!(await lstat(file)).isFile()) throw new Error('Missing local media: ' + link)
-          continue
-        }
-        const target = targets.get(url.origin + url.pathname.replace(/\/+$/, '').replace(/^$/, '/'))
+        const path = url.pathname.replace(/\/+$/, '').replace(/\.md$/, '').replace(/^\/index$/, '')
+        const target = targets.get(url.origin + (path || '/'))
         const id = decodeURIComponent(url.hash.slice(1))
-        if (!target || (id && !target.toc?.some(item => item.id === id) && !target.aliases?.includes(id))) {
-          throw new Error('Broken link in ' + slug + ': ' + link)
+        if (!target) throw new Error('Broken link in ' + slug + ': ' + link)
+        if (id && !target.toc?.some(item => item.id === id) && !target.aliases?.includes(id)) {
+          throw new Error('Broken bookmark in ' + slug + ': ' + link)
         }
       }
     }
@@ -64,7 +81,7 @@ export async function artifacts(inventory) {
   const routes = routesFor(inventory)
   const groups = new Map()
   const intro = '# ' + title + '\n\n[Read-only MCP](' + origin + '/mcp)\n\n'
-  const list = route => '- [' + route.title.replace(/[[\]]/g, '') + '](' + route.markdownUrl + ')'
+  const list = route => '- [' + route.title.replace(/[\\()[\]]/g, '\\$&') + '](' + route.markdownUrl + ')'
   const indexes = []
   for (const [i, route] of routes.entries()) {
     const { markdown, text, group, endpoint } = pages[i]
