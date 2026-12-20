@@ -40,7 +40,7 @@ Automatic collection into your operating account is a separate, Unigox-managed a
 The same as the rest of the Partner API. Responses are wrapped:
 
 ```json
-{ "success": true, "data": { … } }
+{ "success": true, "data": {} }
 ```
 
 Errors carry a machine `code` you can branch on, a human `message`, and — for a gap in the customer's record — the fields at fault:
@@ -102,9 +102,11 @@ X-API-Key: <api-key>
 The customer carries one more object:
 
 ```json
-"fiat_account_issuance": {
-  "ready": false,
-  "missing_fields": ["address", "postal_code"]
+{
+  "fiat_account_issuance": {
+    "ready": false,
+    "missing_fields": ["address", "postal_code"]
+  }
 }
 ```
 

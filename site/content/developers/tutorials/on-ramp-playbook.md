@@ -21,9 +21,9 @@ Required once per end-user before they can transact.
 | Step | Action                    | Endpoint                                  |
 | ---- | ------------------------- | ----------------------------------------- |
 | 1    | Create the user           | POST /api/v1/partner/users                |
-| 2    | Submit KYC data           | POST /api/v1/partner/users/{id}/kyc       |
-| 3    | Upload identity documents | POST /api/v1/partner/users/{id}/documents |
-| 4    | Check verification status | GET /api/v1/partner/users/{id}            |
+| 2    | Submit KYC data           | `POST /api/v1/partner/users/{user_uuid}/kyc-submissions` |
+| 3    | Upload documents if required by your KYC method | `POST /api/v1/partner/users/{user_uuid}/kyc/documents` |
+| 4    | Check verification status | `GET /api/v1/partner/users/{user_uuid}/verification-status` |
 
 ### Phase 3: On-ramp transaction lifecycle
 

@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
-import { releasedContract } from './contract.mjs'
+import { releasedContract, operationIndex } from './contract.mjs'
+import { checkExamples } from './examples.mjs'
 import { renderMarkdown } from './markdown.mjs'
 import { referenceFor } from './reference.mjs'
 
@@ -27,5 +28,7 @@ export async function buildInventory(space) {
     pages.push(page, ...include(page))
   }
   if (new Set(pages.map(page => page.slug)).size !== pages.length) throw new Error('Duplicate public URL')
+  const operations = release ? operationIndex(release.spec) : []
+  for (const page of pages) checkExamples(page.slug, page.markdown, operations, release?.digest)
   return { pages, space, release }
 }

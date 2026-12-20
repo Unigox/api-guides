@@ -6,15 +6,16 @@ A recommended sequence for your first on-ramp integration test.
 
 ### Step 1: Check API health
 
-GET /api/v1/health
+`GET /health`
 
-Verify the trades service is up before starting.
+Verify the API gateway is up before starting.
 
 ### Step 2: Get supported resources and exchange pairs
 
-GET /api/v1/partner/supported-resources GET /api/v1/partner/exchange-pairs
+Use [supported resources](/api-reference/supported-resources) to find your market:
 
-Find available fiat/crypto pairs and payment methods for your target market.
+- `GET /api/v1/supported-exchange-pairs` lists currency pairs.
+- `GET /api/v1/supported/payment-rails` lists payment options for a country, fiat currency and direction.
 
 ### Step 3: Create or identify the end-user
 
