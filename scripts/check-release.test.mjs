@@ -249,11 +249,11 @@ test("the repository's pages carry the notices its Unreleased entry needs, and n
   );
 });
 
-// The script only protects the live site if both publish jobs run it before they publish.
-test("both publish workflows run the check before publishing", () => {
+// Preserve the guard in the archived rollback workflows too.
+test("archived publishers checked draft notices before publishing", () => {
   const workflows = [
-    [".github/workflows/publish-openapi.yml", "gitbook openapi publish"],
-    [".github/workflows/publish-changelog.yml", "node scripts/publish-page.mjs"],
+    [".github/retired-gitbook/publish-openapi.yml", "gitbook openapi publish"],
+    [".github/retired-gitbook/publish-changelog.yml", "node scripts/publish-page.mjs"],
   ];
   for (const [file, publishCommand] of workflows) {
     const text = readFileSync(join(root, file), "utf8");
@@ -273,8 +273,12 @@ test("pull requests and pushes to main run every test in scripts", () => {
   assert.match(text, /run:[ \t]*node --test scripts\/\*\.test\.mjs[ \t]*\r?$/m, "test.yml does not run scripts/*.test.mjs");
 });
 
-// Dating the Unreleased heading is a changelog-only push; it must publish the spec it was holding back.
-test("a changelog push also republishes the spec", () => {
-  const text = readFileSync(join(root, ".github/workflows/publish-openapi.yml"), "utf8");
-  assert.match(text, /paths:\s*\r?\n(\s*- "[^"]+"\s*\r?\n)*\s*- "changelog\.md"/);
+test("only verified main builds publish the site, including changelog-only changes", () => {
+  const text = readFileSync(join(root, ".github/workflows/docs-preview.yml"), "utf8");
+  assert.match(text, /push:\s+branches: \[main\]/);
+  assert.doesNotMatch(text, /\bpaths(?:-ignore)?:/);
+  assert.match(text, /needs: preview/);
+  assert.match(text, /if: github\.repository == 'Unigox\/api-guides' && github\.ref == 'refs\/heads\/main' && \(github\.event_name == 'push' \|\| github\.event_name == 'workflow_dispatch'\)/);
+  assert.match(text, /gh release create/);
+  assert.doesNotMatch(text, /GITBOOK_TOKEN/);
 });

@@ -1,13 +1,14 @@
 # Documentation previews
 
-This repository owns [Developers](https://developers.unigox.com) and the shared renderer. [Unigox/guide](https://github.com/Unigox/guide) owns the product guide and pins the renderer to a reviewed commit. Each builds independently of the main website. Current GitBook publishing remains in place. A preview is not a release.
+This repository owns [Developers](https://developers.unigox.com) and the shared renderer. [Unigox/guide](https://github.com/Unigox/guide) owns the product guide and pins the renderer to a reviewed commit. Each builds independently of the main website. A preview is not a release. A successful main build publishes the static files for that site; see [Publication](../README.md#publication).
 
 ## Local review
 
 Use Node 24, npm and a checkout with the published commit available (or network access to its checksum-pinned public source). Run in `site/`:
 
 ```sh
-npm ci
+npm ci --ignore-scripts
+npm ci --prefix server --ignore-scripts
 npm test
 DOCS_SPACE=developers npm run build
 npm run typecheck
@@ -17,7 +18,7 @@ npm start
 
 Open [the preview](http://127.0.0.1:8787). Stop before rebuilding because the next build replaces `out/`. For the product guide, start in [Unigox/guide](https://github.com/Unigox/guide). Its build stages its own `site/content/guide` into a clean checkout of this engine. Guide CI also validates links to the pinned Developers reference. Builds in one checkout are serialized. To host both, keep separate copies of the output and run `node server/index.mjs /path/to/developers /path/to/guide` (ports 8787/8788 by default). Serve immutable release directories, not a mutable checkout. The server binds to loopback, with noindex headers by default. Put approved releases behind TLS. Do not enable indexing during a pilot.
 
-The preview check installs both dependency trees explicitly with scripts disabled, builds Developers here, tests served pages and compares the proposed release pin to the previous pin. Download the workflow artifact for the corresponding site and extract its `out/` to a new directory to preview. Run the server from a reviewed checkout, not from an untrusted artifact. Never put tokens, hidden examples or customer information in this public repository.
+The preview check installs both dependency trees explicitly with scripts disabled, builds Developers here, tests served pages and compares the proposed release pin to the previous pin. Download the workflow artifact for the corresponding site and serve the extracted directory containing `docs-manifest.json` (Developers: `out/`; Guide: artifact root) to preview. Run the server from a reviewed checkout, not from an untrusted artifact. Never put tokens, hidden examples or customer information in this public repository.
 
 ## Editing
 
