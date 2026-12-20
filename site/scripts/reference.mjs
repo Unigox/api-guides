@@ -1,0 +1,64 @@
+import { operationIndex } from './contract.mjs'
+
+const fence = value => '\n\n```json\n' + JSON.stringify(value, null, 2) + '\n```\n'
+
+function anchorFor({ method, path }) {
+  // GitBook truncated deep links, including the business account transfer operation.
+  return (method + ' ' + path).toLowerCase().replace(/[^a-z0-9_]+/g, '-').replace(/-$/, '').slice(0, 100)
+}
+
+function summaryFor(entry) {
+  return entry.operation.summary || entry.method + ' ' + entry.path
+}
+
+export function referenceFor(spec, navigation) {
+  const groups = new Map()
+  const details = []
+  const labels = new Set()
+  for (const entry of operationIndex(spec)) {
+    const matches = navigation.filter(page => page.tags?.includes(entry.operation.tags?.[0]))
+    if (matches.length !== 1) throw new Error('Expected one public reference group: ' + entry.id)
+    const group = matches[0]
+    const slug = 'api-reference/operations/' + entry.id.toLowerCase()
+    const title = summaryFor(entry)
+    const anchor = anchorFor(entry)
+    if (labels.has(group.slug + '#' + anchor)) throw new Error('Duplicate endpoint anchor: ' + anchor)
+    labels.add(group.slug + '#' + anchor)
+    const access = entry.auth ? 'Requires X-API-Key' : 'No API key required'
+    const code = entry.method + ' ' + entry.path
+    const text = entry.operation.description ?? ''
+    const operation = { ...entry.operation }
+    if (entry.parameters) operation.parameters = [...entry.parameters, ...operation.parameters ?? []]
+    const markdown = '# ' + title + '\n\n' + code + '\n\n' + access + '\n\n' + text +
+      '\n\n[Complete OpenAPI schema](/openapi.json)' + fence(operation)
+    details.push({ slug, title, group: group.slug, markdown, text: title + '\n' + code + '\n' + text,
+      html: '', toc: [], links: ['/openapi.json'], endpoint: { path: entry.path, method: entry.method.toLowerCase(), access } })
+    if (!groups.has(group.slug)) groups.set(group.slug, [])
+    groups.get(group.slug).push({ anchor, title, code, access, slug })
+  }
+
+  return function appendReferences(page) {
+    const sections = groups.get(page.slug)
+    if (sections) {
+      page.endpoints = sections
+      for (const item of sections) {
+        const label = item.title + ' · ' + item.code
+        page.markdown += '\n\n## ' + item.title + '\n\n[' + item.code + '](/' + item.slug + ') · ' + item.access + '\n'
+        page.text += '\n' + label
+        page.toc.push({ id: item.anchor, title: item.title, depth: 2 })
+        page.links.push('/' + item.slug)
+      }
+    }
+    if (page.models) {
+      page.schemas = Object.entries(spec.components.schemas).map(([name, schema]) => ({
+        name, id: name.toLowerCase(), schema: JSON.stringify(schema, null, 2),
+      }))
+      for (const item of page.schemas) {
+        page.markdown += '\n## ' + item.name + fence(spec.components.schemas[item.name])
+        page.text += '\n' + item.name
+        page.toc.push({ id: item.id, title: item.name, depth: 2 })
+      }
+    }
+    return details.filter(entry => entry.group === page.slug)
+  }
+}

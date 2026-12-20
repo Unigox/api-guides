@@ -1,0 +1,150 @@
+{
+  "introduction": [
+    "introduction",
+    "what-makes-unigox-different"
+  ],
+  "unigox-for-business": [
+    "manage-your-companys-money",
+    "receive-international-payments",
+    "convert-between-fiat-and-stablecoins",
+    "add-financial-services-to-your-product",
+    "offer-accounts-to-your-customers",
+    "let-users-deposit-and-withdraw-local-currency",
+    "accept-stablecoin-payments",
+    "build-a-trading-or-money-app",
+    "add-asset-trading-to-an-existing-app",
+    "launch-a-complete-app-under-your-brand",
+    "pay-suppliers-in-china",
+    "earn-from-your-audience-and-business-network",
+    "offer-crypto-trading-on-your-website",
+    "introduce-businesses-you-already-know",
+    "choose-where-to-start"
+  ],
+  "user-guides/buy-crypto": [
+    "how-it-works"
+  ],
+  "user-guides/sell-crypto": [],
+  "user-guides/pay-suppliers-in-china": [
+    "open-china-payments",
+    "complete-your-identity-check",
+    "id-1.-choose-your-supplier",
+    "id-2.-check-the-receiving-bank-account",
+    "tab-china-usd",
+    "tab-china-cny",
+    "tab-hong-kong-singapore",
+    "china-usd",
+    "china-cny",
+    "hong-kong-singapore",
+    "id-3.-enter-the-amount-and-invoice",
+    "id-4.-review-the-details-and-total",
+    "id-5.-fund-and-approve-the-payment",
+    "tab-usdt-usdc",
+    "tab-local-currency",
+    "usdt-usdc",
+    "local-currency",
+    "id-6.-check-that-your-supplier-has-been-paid",
+    "how-long-does-it-take",
+    "if-you-need-help",
+    "ready-for-the-next-invoice"
+  ],
+  "user-guides/payment-verification": [
+    "automatic-confirmation",
+    "manual-confirmation",
+    "payment-windows",
+    "a-few-tips"
+  ],
+  "user-guides/trade-as-vendor": [
+    "how-to-start",
+    "benefits-for-vendors"
+  ],
+  "user-guides/trade-as-vendor/trade-request-acceptance-mechanics": [
+    "penalty-for-not-accepting-trade-request"
+  ],
+  "user-guides/trade-as-vendor/trade-with-me-and-share-your-offer": [
+    "how-it-works",
+    "what-customer-sees-and-how-the-system-prioritizes-your-offers",
+    "requirements-for-successful-matching-with-your-offers",
+    "common-issues"
+  ],
+  "user-guides/referral-program-earn-up-to-60-of-trading-fees": [
+    "how-the-2-level-referral-system-works",
+    "referral-tiers",
+    "how-commissions-are-calculated",
+    "milestones",
+    "your-referral-dashboard",
+    "quick-earning-guide",
+    "tier-faq",
+    "how-to-get-started"
+  ],
+  "user-guides/account-security-2fa": [],
+  "user-guides/fees": [
+    "cryptocurrency-final-price",
+    "escrow-fees",
+    "wallet-fees",
+    "other-fees",
+    "business-pricing"
+  ],
+  "faq": [],
+  "money-transmission-laws": [
+    "what-is-money-transmission",
+    "why-the-rules-reach-fintechs-and-marketplaces",
+    "primary-vs.-incidental-money-transmission",
+    "federal-money-transmission-rules-the-bsa-and-fincen",
+    "where-money-services-businesses-fit",
+    "three-common-money-transmitter-exemptions",
+    "id-1.-payment-processor-exemption",
+    "id-2.-agent-of-the-payee-exemption",
+    "id-3.-authorized-delegate-exemption",
+    "comparing-the-three-arrangements",
+    "fincen-msb-registration-timing-cost-and-ongoing-duties",
+    "state-money-transmitter-licensing",
+    "why-the-requirements-differ",
+    "a-federal-exemption-does-not-settle-the-state-question",
+    "standardization-efforts-mtra-umsa-and-nmls",
+    "why-us-money-transmission-laws-are-difficult-to-navigate",
+    "frequently-asked-questions",
+    "can-a-marketplace-be-a-money-transmitter",
+    "what-is-the-difference-between-fincen-registration-and-state-licensing",
+    "what-does-the-payment-processor-exemption-require",
+    "how-does-an-fbo-account-relate-to-money-transmission",
+    "when-must-a-money-transmitter-register-with-fincen",
+    "does-nmls-issue-money-transmitter-licenses"
+  ],
+  "integration-guide/partner-integration-instructions": [
+    "contact-our-team",
+    "deep-link-integration",
+    "iframe-widget",
+    "key-differences-deep-link-vs.-iframe",
+    "server-to-server-api"
+  ],
+  "integration-guide/api": [],
+  "how-it-works/platform-mechanics": [],
+  "how-it-works/how-offer-matching-works": [
+    "example-1-argentina-cbu-network-matching",
+    "example-2-europe-sepa-network-matching",
+    "example-3-ghana-multiple-mobile-wallets",
+    "why-it-works-better"
+  ],
+  "how-it-works/gasless-non-custodial-wallet": [
+    "overview",
+    "understanding-gasless-transactions-with-unigox-wallet",
+    "why-is-this-cool",
+    "technical-implementation",
+    "security-considerations"
+  ],
+  "how-it-works/supported-assets-and-blockchains": [
+    "fiat-currencies",
+    "payment-methods",
+    "crypto",
+    "blockchains"
+  ],
+  "how-it-works/bridging-to-unigox-appchain": [
+    "how-to-bridge",
+    "buying-cryptocurrency",
+    "selling-cryptocurrency",
+    "using-unigox"
+  ],
+  "smart-contracts": [
+    "xai-blockchain-contracts"
+  ]
+}

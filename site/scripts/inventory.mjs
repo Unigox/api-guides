@@ -1,0 +1,31 @@
+import { readFile } from 'node:fs/promises'
+import { releasedContract } from './contract.mjs'
+import { renderMarkdown } from './markdown.mjs'
+import { referenceFor } from './reference.mjs'
+
+const read = (root, file) => readFile(new URL(file, root), 'utf8')
+
+export async function buildInventory(space) {
+  if (!['developers', 'guide'].includes(space)) throw new Error('Set DOCS_SPACE to developers or guide')
+  const root = new URL('../content/' + space + '/', import.meta.url)
+  const navigation = JSON.parse(await read(root, 'navigation.json'))
+  const legacy = JSON.parse(await read(root, 'anchors.json'))
+  const release = space === 'developers' ? await releasedContract() : null
+  const include = release ? referenceFor(release.spec, navigation) : () => []
+  const pages = []
+  for (const article of navigation) {
+    const { slug } = article
+    if (!/^[a-z0-9-]+(\/[a-z0-9-]+)*$/.test(slug)) throw new Error('Invalid slug: ' + slug)
+    const markdown = await read(root, slug + '.md')
+    const heading = markdown.match(/^# ([^\n]+)\n/)
+    if (!heading || /\{% |files\.gitbook\.io|\*\*Not available yet|^#{1,6}\s+Unreleased\b/im.test(markdown)) {
+      throw new Error('Missing title, GitBook markup or unreleased material: ' + slug)
+    }
+    const title = heading[1].trim()
+    const content = renderMarkdown(markdown.slice(heading[0].length), legacy[slug])
+    const page = { ...article, ...content, title, markdown }
+    pages.push(page, ...include(page))
+  }
+  if (new Set(pages.map(page => page.slug)).size !== pages.length) throw new Error('Duplicate public URL')
+  return { pages, space, release }
+}

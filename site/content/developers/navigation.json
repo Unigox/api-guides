@@ -1,0 +1,195 @@
+[
+  {
+    "slug": "getting-started/welcome-to-the-unigox-api-documentation",
+    "group": "Getting started"
+  },
+  {
+    "slug": "getting-started/tools-postman-and-sdks",
+    "group": "Getting started"
+  },
+  {
+    "slug": "getting-started/why-integrate-and-revenue-share",
+    "group": "Getting started"
+  },
+  {
+    "slug": "basics/how-it-works",
+    "group": "Basics"
+  },
+  {
+    "slug": "basics/get-onboarded",
+    "group": "Basics"
+  },
+  {
+    "slug": "basics/authentication",
+    "group": "Basics"
+  },
+  {
+    "slug": "basics/webhooks-callbacks",
+    "group": "Basics"
+  },
+  {
+    "slug": "integration-options/deep-link-hosted-mode",
+    "group": "Integration options"
+  },
+  {
+    "slug": "integration-options/embed-widget",
+    "group": "Integration options"
+  },
+  {
+    "slug": "integration-options/api",
+    "group": "Integration options"
+  },
+  {
+    "slug": "tutorials/first-successful-off-ramp",
+    "group": "Tutorials"
+  },
+  {
+    "slug": "tutorials/off-ramp-playbook",
+    "group": "Tutorials"
+  },
+  {
+    "slug": "tutorials/first-successful-on-ramp",
+    "group": "Tutorials"
+  },
+  {
+    "slug": "tutorials/on-ramp-playbook",
+    "group": "Tutorials"
+  },
+  {
+    "slug": "tutorials/third-party-payouts",
+    "group": "Tutorials"
+  },
+  {
+    "slug": "tutorials/fiat-accounts",
+    "group": "Tutorials"
+  },
+  {
+    "slug": "tutorials/crypto-payments",
+    "group": "Tutorials"
+  },
+  {
+    "slug": "tutorials/non-custodial-customers",
+    "group": "Tutorials"
+  },
+  {
+    "slug": "tutorials/funding-your-wallet",
+    "group": "Tutorials"
+  },
+  {
+    "slug": "tutorials/business-customers",
+    "group": "Tutorials"
+  },
+  {
+    "slug": "support/need-help",
+    "group": "Support"
+  },
+  {
+    "slug": "api-reference/welcome",
+    "group": "API Reference"
+  },
+  {
+    "slug": "api-reference/public-endpoints-no-api-key",
+    "group": "API Reference"
+  },
+  {
+    "slug": "api-reference/api-reference",
+    "group": "API Reference"
+  },
+  {
+    "slug": "api-reference/health",
+    "group": "API Reference",
+    "tags": [
+      "Health"
+    ]
+  },
+  {
+    "slug": "api-reference/supported-resources",
+    "group": "API Reference",
+    "tags": [
+      "Supported Resources"
+    ]
+  },
+  {
+    "slug": "api-reference/exchange-pairs",
+    "group": "API Reference",
+    "tags": [
+      "Exchange Pairs"
+    ]
+  },
+  {
+    "slug": "api-reference/user-management",
+    "group": "API Reference",
+    "tags": [
+      "User Management"
+    ]
+  },
+  {
+    "slug": "api-reference/on-ramp",
+    "group": "API Reference",
+    "tags": [
+      "On-Ramp"
+    ]
+  },
+  {
+    "slug": "api-reference/liquidity",
+    "group": "API Reference",
+    "tags": [
+      "Liquidity"
+    ]
+  },
+  {
+    "slug": "api-reference/off-ramp",
+    "group": "API Reference",
+    "tags": [
+      "Off-Ramp"
+    ]
+  },
+  {
+    "slug": "api-reference/recipients",
+    "group": "API Reference",
+    "tags": [
+      "Recipients"
+    ]
+  },
+  {
+    "slug": "api-reference/fiat-accounts",
+    "group": "API Reference",
+    "tags": [
+      "Fiat Accounts"
+    ]
+  },
+  {
+    "slug": "api-reference/business-customers",
+    "group": "API Reference",
+    "tags": [
+      "Business Customers"
+    ]
+  },
+  {
+    "slug": "api-reference/orders",
+    "group": "API Reference",
+    "tags": [
+      "Orders",
+      "SDK"
+    ]
+  },
+  {
+    "slug": "api-reference/webhooks",
+    "group": "API Reference",
+    "tags": [
+      "Webhooks"
+    ]
+  },
+  {
+    "slug": "api-reference/models",
+    "group": "API Reference",
+    "models": true
+  },
+  {
+    "slug": "api-reference/bridge-payments",
+    "group": "API Reference"
+  },
+  {
+    "slug": "changelog"
+  }
+]
