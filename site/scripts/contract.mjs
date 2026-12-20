@@ -103,6 +103,18 @@ export async function releasedContract(pin) {
     const operation = spec.paths['/api/v1/partner/orders/{order_id}/confirm-fiat-received'].post
     delete operation.responses[409].content['application/json'].examples.t1_order
   }
+  // Public response corrections are part of the reviewed release pin, not edits to the source file.
+  if (pin.responses) {
+    if (!pin.omitHeldT1Example) throw new Error('Review historical response overlays')
+    const operations = Object.values(spec.paths).flatMap(item => Object.values(item))
+    for (const [id, patch] of Object.entries(pin.responses)) {
+      const operation = operations.find(o => o.operationId === id)
+      const media = operation.responses[patch.status].content['application/json']
+      media.schema = patch.schema
+      if (patch.data) Object.assign(media.example.data, patch.data)
+      for (const [name, value] of Object.entries(patch.values ?? {})) media.examples[name].value = value
+    }
+  }
   await SwaggerParser.validate(structuredClone(spec), { resolve: { external: false } })
   const json = JSON.stringify(spec, null, 2) + '\n'
   const digest = sha256(json)

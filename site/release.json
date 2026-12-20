@@ -2,5 +2,255 @@
   "commit": "e8d2a763f5347da24df8f6c35d8b4d67749b411b",
   "sha256": "c11ca247cea2627f43eb31198241705cd2b35d09de829df1cd35beb443a02f40",
   "omitHeldT1Example": true,
-  "artifactSha256": "2e7e0770bcd5ff30a4e96bdee84ff62333d9691ab2c629355f9f252ab0376fc8"
+  "artifactSha256": "236f9222f304a16696c7154815ecc84c67f05f1d2ce67cb7f62dc6fa33735f42",
+  "responses": {
+    "getSendOutRoutes": {
+      "status": 200,
+      "schema": {
+        "type": "object",
+        "required": [
+          "success",
+          "data"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "crypto",
+              "routes"
+            ],
+            "properties": {
+              "crypto": {
+                "type": "string"
+              },
+              "routes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "destination_chain",
+                    "chain_id",
+                    "chain_type",
+                    "token"
+                  ],
+                  "properties": {
+                    "destination_chain": {
+                      "type": "string"
+                    },
+                    "chain_id": {
+                      "type": "string"
+                    },
+                    "chain_type": {
+                      "type": "string"
+                    },
+                    "token": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "address",
+                        "decimals"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "address": {
+                          "type": "string"
+                        },
+                        "decimals": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "getBridgeAuthorizationParameters": {
+      "status": 200,
+      "schema": {
+        "type": "object",
+        "required": [
+          "success",
+          "data"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "order_id",
+              "chain_id",
+              "rpc_url",
+              "token_address",
+              "forwarder_address",
+              "solver_address",
+              "sender_address",
+              "amount_atomic",
+              "amount_human",
+              "crypto_currency",
+              "crypto_decimals",
+              "recommended_gas",
+              "recommended_ttl",
+              "transfer_data",
+              "forwarder_nonce",
+              "quote_id",
+              "to_amount",
+              "destination_chain",
+              "destination_address",
+              "expires_at",
+              "authorization_path"
+            ],
+            "properties": {
+              "order_id": {
+                "type": "string"
+              },
+              "chain_id": {
+                "type": "string"
+              },
+              "rpc_url": {
+                "type": "string"
+              },
+              "token_address": {
+                "type": "string"
+              },
+              "forwarder_address": {
+                "type": "string"
+              },
+              "solver_address": {
+                "type": "string"
+              },
+              "sender_address": {
+                "type": "string"
+              },
+              "amount_atomic": {
+                "type": "string"
+              },
+              "amount_human": {
+                "type": "string"
+              },
+              "crypto_currency": {
+                "type": "string"
+              },
+              "crypto_decimals": {
+                "type": "integer"
+              },
+              "recommended_gas": {
+                "type": "string"
+              },
+              "recommended_ttl": {
+                "type": "integer"
+              },
+              "transfer_data": {
+                "type": "string"
+              },
+              "forwarder_nonce": {
+                "type": "string"
+              },
+              "quote_id": {
+                "type": "string"
+              },
+              "to_amount": {
+                "type": "string"
+              },
+              "destination_chain": {
+                "type": "string"
+              },
+              "destination_address": {
+                "type": "string"
+              },
+              "expires_at": {
+                "type": "string"
+              },
+              "authorization_path": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "authorizeBridge": {
+      "status": 200,
+      "schema": {
+        "type": "object",
+        "required": [
+          "success",
+          "data"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "order_id",
+              "status",
+              "from_tx_hash"
+            ],
+            "properties": {
+              "order_id": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "from_tx_hash": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "data": {
+        "from_tx_hash": "example-job-id"
+      }
+    },
+    "testPingWebhook": {
+      "status": 400,
+      "schema": {
+        "type": "object",
+        "required": [
+          "success",
+          "error"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "values": {
+        "url_not_set": {
+          "success": false,
+          "error": "WEBHOOK_URL_NOT_SET"
+        }
+      }
+    }
+  }
 }
