@@ -6,7 +6,7 @@ Unigox provides partner-ready APIs for fiat-to-crypto and crypto-to-fiat flows a
 
 With support for 40+ local payment networks across Africa, Latin America, Asia, and beyond, we enable partners to give their users the ability to buy or sell crypto instantly, without the high fees and restrictions of card processors.
 
-Use these docs to understand the integration model, work through implementation guides, and test live API endpoints directly from the reference.
+Use these docs to understand the integration model, work through implementation guides, and inspect requests and responses in the API reference.
 
 ### Jump right in
 

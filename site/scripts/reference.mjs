@@ -4,7 +4,7 @@ const fence = value => '\n\n```json\n' + JSON.stringify(value, null, 2) + '\n```
 
 function anchorFor({ method, path }) {
   // GitBook truncated deep links, including the business account transfer operation.
-  return (method + ' ' + path).toLowerCase().replace(/[^a-z0-9_]+/g, '-').replace(/-$/, '').slice(0, 100)
+  return (method + ' ' + path).toLowerCase().replace(/[^a-z0-9_]+/g, '-').replace(/-$/, '')
 }
 
 function summaryFor(entry) {
@@ -31,7 +31,8 @@ export function referenceFor(spec, navigation) {
     const group = matches[0]
     const slug = 'api-reference/operations/' + entry.id.toLowerCase()
     const title = summaryFor(entry)
-    const anchor = anchorFor(entry)
+    const full = anchorFor(entry)
+    const anchor = full.slice(0, 100)
     if (labels.has(group.slug + '#' + anchor)) throw new Error('Duplicate endpoint anchor: ' + anchor)
     labels.add(group.slug + '#' + anchor)
     const access = entry.auth ? 'Requires X-API-Key' : 'No API key required'
@@ -44,7 +45,7 @@ export function referenceFor(spec, navigation) {
     details.push({ slug, title, group: group.slug, markdown, text: title + '\n' + code + '\n' + text,
       html: '', toc: [], links: ['/openapi.json'], endpoint: { path: entry.path, method: entry.method.toLowerCase(), access } })
     if (!groups.has(group.slug)) groups.set(group.slug, [])
-    groups.get(group.slug).push({ anchor, title, code, access, slug })
+    groups.get(group.slug).push({ anchor, fullAnchor: full === anchor ? undefined : full, title, code, access, slug })
   }
 
   return function appendReferences(page) {
@@ -52,6 +53,7 @@ export function referenceFor(spec, navigation) {
     if (sections) {
       page.endpoints = sections
       for (const item of sections) {
+        if (item.fullAnchor) page.aliases.push(item.fullAnchor)
         const label = item.title + ' · ' + item.code
         page.markdown += '\n\n## ' + item.title + '\n\n[' + item.code + '](/' + item.slug + ') · ' + item.access + '\n'
         page.text += '\n' + label

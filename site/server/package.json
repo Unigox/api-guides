@@ -1,0 +1,12 @@
+{
+  "name": "unigox-docs-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.19.0" },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.5.0",
+    "sirv": "3.0.2",
+    "zod": "^4.2.0"
+  }
+}

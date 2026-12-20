@@ -1,24 +1,24 @@
 # Changelog
 
+Notable changes to the Unigox partner API, newest first.
+
 ## 2026-11-06
 
-**Operating-account conversion and withdrawal through the Partner API.** Adds fiat-to-crypto conversion, withdrawal to the single partner owner's own UNIGOX wallet, and durable submission receipts. Both money calls require an `Idempotency-Key`; an uncertain debit blocks another submission until reconciled. No change to automatic collection settings or destination-wallet withdrawals. See Converting and withdrawing your operating balance.
+**Operating-account conversion and withdrawal through the Partner API.** Adds fiat-to-crypto conversion, withdrawal to the single partner owner's own UNIGOX wallet, and durable submission receipts. Both money calls require an `Idempotency-Key`; an uncertain debit blocks another submission until reconciled. No change to automatic collection settings or destination-wallet withdrawals. See [Converting and withdrawing your operating balance](/tutorials/fiat-accounts#converting-and-withdrawing-your-operating-balance).
 
-See also the Operating account money API.
+See also the [Operating account money API](/tutorials/business-customers#operating-account-money-api).
 
 ## 2026-11-04
 
-**Clarified retail deposit collection; no API behavior change.** The fiat accounts guide now explains optional collection into the partner's operating account, separate enablement, reconciliation, and the distinction between a deposit notification and collection completion. `retail.settlement.completed` remains unpublished. See Collecting deposits into your operating account.
+**Clarified retail deposit collection; no API behavior change.** The fiat accounts guide now explains optional collection into the partner's operating account, separate enablement, reconciliation, and the distinction between a deposit notification and collection completion. `retail.settlement.completed` remains unpublished. See [Collecting deposits into your operating account](/tutorials/fiat-accounts#collecting-deposits-into-your-operating-account).
 
 ## 2026-11-02
 
 Partner KYC status responses add `rejection_reasons` from the customer’s own verification session. Existing `rejection_reason` and `provider_messages` fields remain available.
 
-Notable changes to the Unigox partner API, newest first.
-
 ## 2026-10-26
 
-**Webhooks for business customers.** Business-customer events are now sent to your webhook, signed and retried like order events. See Business customers: Webhooks.
+**Webhooks for business customers.** Business-customer events are now sent to your webhook, signed and retried like order events. See [Business customers: Webhooks](/tutorials/business-customers#webhooks).
 
 * `fiat_account.deposit.received` (with `holder_type: business`) when money arrives on a company's account, and the new `fiat_account.payment.sent` when money leaves it. Both carry `payment_id`, the same `id` as on `…/payments`, plus amount, currency, rail, counterparty and description.
 * The new `fiat_account.payment.updated` for every status a transfer reaches: `pending`, `confirmed`, `sent`, `blocked`, `refused`, `refunded` and others.
@@ -29,7 +29,7 @@ Notable changes to the Unigox partner API, newest first.
 
 ## 2026-10-24
 
-**On-ramp orders carry a payment deadline.** Orders carry `payment_deadline_at` (UTC). See Paying for an on-ramp from the account.
+**On-ramp orders carry a payment deadline.** Orders carry `payment_deadline_at` (UTC). See [Paying for an on-ramp from the account](/tutorials/fiat-accounts#paying-for-an-on-ramp-from-the-account).
 
 * While an on-ramp is `awaiting_fiat_transfer`, it is the time after which the order can be cancelled if the customer's transfer has not arrived. Have the customer pay before it.
 * The order is cancelled shortly after the deadline: on your next read, or, for an `own_account` order, within about 20 minutes even if you do not read it. A transfer that lands in between may still complete it, without guarantee.
@@ -45,24 +45,24 @@ Notable changes to the Unigox partner API, newest first.
 
 **An off-ramp cannot be cancelled while its escrow funding may still execute.** After `authorize-crypto-transfer` has submitted the transfer, `POST /orders/{order_id}/cancel` returns `409 OPERATION_NOT_ALLOWED`. Cancelling works again only if the transfer failed without reaching the chain. Otherwise the order is funded, or it expires at its funding deadline and any crypto that arrives is refunded to the customer.
 
-**Your operating account is readable on the Partner API.** `GET /api/v1/partner/operating-account` (with `/ledger` and `/payments`) shows your operating account: where `transfer-to-partner` sends money and where crypto withdrawals leave from. Read-only. See Your operating account.
+**Your operating account is readable on the Partner API.** `GET /api/v1/partner/operating-account` (with `/ledger` and `/payments`) shows your operating account: where `transfer-to-partner` sends money and where crypto withdrawals leave from. Read-only. See [Your operating account](/tutorials/business-customers#your-operating-account).
 
 * `/operating-account`: the balances, fiat and crypto, as amounts you can spend.
 * `/operating-account/ledger`: every entry on its book.
 * `/operating-account/payments`: its bank transfers.
 
-**Who onboards, and power of attorney.** Your customers, and anyone with access to their bank accounts, onboard directly with Unigox. To move funds on a customer's behalf you need their power of attorney; nested flows are not permitted. See the top of Business customers.
+**Who onboards, and power of attorney.** Your customers, and anyone with access to their bank accounts, onboard directly with Unigox. To move funds on a customer's behalf you need their power of attorney; nested flows are not permitted. See the top of [Business customers](/tutorials/business-customers).
 
 **An on-ramp can be paid from money already on the customer's fiat account.** `POST /api/v1/partner/orders/{order_id}/pay-from-balance` takes the order's `fiat_amount` from the customer's account instead of waiting for a new transfer, and the order continues as if the money had just arrived. Use it for a deposit that arrived before any order was open.
 
 * Offered in `allowed_actions` as `pay-from-balance` on `own_account` orders at `awaiting_fiat_transfer`.
 * Refusals: `422 INSUFFICIENT_BALANCE`, `409 FIAT_ACCOUNT_REQUIRED`, `409 OPERATION_NOT_ALLOWED`, `409 INVALID_STATUS`, `422 KYC_NOT_CLEARED`, `503 PAY_FROM_BALANCE_UNAVAILABLE`. Repeating the call never debits twice.
 
-See Paying from money already on the account.
+See [Paying from money already on the account](/tutorials/fiat-accounts#paying-from-money-already-on-the-account).
 
 ## 2026-10-19
 
-**Business customers are on the Partner API.** Companies you onboard through KYB, and the accounts Unigox issues in their name, are now on `/api/v1/partner/business-customers`. Before, they were reachable only in the B2B console. Enabled per partner. See Business customers.
+**Business customers are on the Partner API.** Companies you onboard through KYB, and the accounts Unigox issues in their name, are now on `/api/v1/partner/business-customers`. Before, they were reachable only in the B2B console. Enabled per partner. See [Business customers](/tutorials/business-customers).
 
 * Start KYB, get the onboarding link and follow the KYB status.
 * Issue accounts once KYB is approved, and read balances, the ledger and bank transfers.
@@ -80,7 +80,7 @@ See Paying from money already on the account.
 * The payment into the customer's account, once matched to exactly one such order, does not send `fiat_account.deposit.received`; every other deposit still does.
 * Such an order carries `payout_via_own_account: true` on `initiate`, on the order and on `order.status.changed`; the order also carries `own_account_payout_status` and `fiat_account_id`. `completed` means the customer's account was paid; `own_account_payout_status` says whether the money reached the bank. The new event `order.own_account_payout.updated` reports when it was sent on or stopped.
 
-See Paying an off-ramp through the account.
+See [Paying an off-ramp through the account](/tutorials/fiat-accounts#paying-an-off-ramp-through-the-account).
 
 **`authorize-crypto-transfer` accepts a `signature` without the `0x` prefix again.** The signature check added on 2026-10-15 refused a bare hex signature with `400 INVALID_REQUEST` (`invalid signature: malformed signature`), although it was accepted before. Both forms are accepted now; sending `0x` is recommended. The signature is still 65 bytes (`r`, `s`, `v`), with `v` as 27/28 or 0/1 and a low `s`.
 
@@ -94,7 +94,7 @@ See Paying an off-ramp through the account.
 
 **Bridge refusals are 4xx.** A withdrawal quote, or an on-ramp send-out, to an address the destination chain cannot pay returns `400 INVALID_REQUEST` with `error.details.reason`. An amount too small to bridge returns `422 AMOUNT_TOO_LOW`: either the bridge refused it (`error.details.reason`), or the bridge fee would exceed 2% of the amount (`error.details.bridge_fee`, `estimated_minimum_amount`, `max_fee_pct`). Both returned `500` before.
 
-**Funding your wallet has its own page.** Funding your wallet describes the deposit addresses Unigox keeps for your partner wallet on other chains, the tokens each chain accepts, and how a deposit is credited on XAI. It was previously covered only under third-party payouts.
+**Funding your wallet has its own page.** [Funding your wallet](/tutorials/funding-your-wallet) describes the deposit addresses Unigox keeps for your partner wallet on other chains, the tokens each chain accepts, and how a deposit is credited on XAI. It was previously covered only under third-party payouts.
 
 ## 2026-10-15
 
@@ -143,7 +143,7 @@ See Paying an off-ramp through the account.
 
 ## 2026-10-12
 
-**Non-custodial customers.** A customer created with `wallet_type: external_wallet` holds their crypto at their own EVM address and signs every movement of it; your partner wallet does not hold or sign for it. Ask Unigox to switch the mode on for your partner account. See Non-custodial customers.
+**Non-custodial customers.** A customer created with `wallet_type: external_wallet` holds their crypto at their own EVM address and signs every movement of it; your partner wallet does not hold or sign for it. Ask Unigox to switch the mode on for your partner account. See [Non-custodial customers](/tutorials/non-custodial-customers).
 
 * **Link once.** `POST /users/{user_uuid}/wallet/challenge` returns a Sign-In with Ethereum message; the customer signs it with `personal_sign` and you submit it to `POST /users/{user_uuid}/wallet`. The address is fixed from then on.
 * **Deposit addresses of their own** on EVM chains, Solana, Tron and TON, credited to the customer's address on XAI. `GET /users/{user_uuid}/wallet` shows the balance; `wallet.deposit.received` fires on each credit.
@@ -159,7 +159,7 @@ See Paying an off-ramp through the account.
 
 ## 2026-10-09
 
-**Unused fiat accounts are closed automatically.** An account with no transactions for a period set by Unigox (30 days by default) is closed, and you receive `fiat_account.updated` with `status: closed`, as for any close. To serve the customer again, open a new account with the usual request; it comes with new pay-in details. See Unused accounts are closed.
+**Unused fiat accounts are closed automatically.** An account with no transactions for a period set by Unigox (30 days by default) is closed, and you receive `fiat_account.updated` with `status: closed`, as for any close. To serve the customer again, open a new account with the usual request; it comes with new pay-in details. See [Unused accounts are closed](/tutorials/fiat-accounts#unused-accounts-are-closed).
 
 ## 2026-10-08
 
@@ -177,7 +177,7 @@ The markup you set in the partner dashboard applies to trades made through the e
 
 ## 2026-09-21
 
-**USD payouts to China, Hong Kong and Singapore are not on the partner API yet.** The three USD bank rails can appear in `/api/v1/supported/payment-rails`, and a recipient can hold a destination on them, but a quote or an initiate for a USD payout on any of them returns `400 INVALID_REQUEST` with `provider_confirmation_pending`. Nothing that worked before changes. See Dollars to China, Hong Kong and Singapore.
+**USD payouts to China, Hong Kong and Singapore are not on the partner API yet.** The three USD bank rails can appear in `/api/v1/supported/payment-rails`, and a recipient can hold a destination on them, but a quote or an initiate for a USD payout on any of them returns `400 INVALID_REQUEST` with `provider_confirmation_pending`. Nothing that worked before changes. See [Dollars to China, Hong Kong and Singapore](/tutorials/third-party-payouts#dollars-to-china-hong-kong-and-singapore-not-yet).
 
 ## 2026-09-18
 
@@ -200,7 +200,7 @@ Error codes removed: `CLIENT_NOT_APPROVED`, `ACCOUNT_HOLDER_NOT_FOUND`, `IDENTIF
 
 ## 2026-09-14
 
-> **Current integration guidance:** references below to `retail.settlement.completed` describe historical behavior. That event is no longer published. See collection and reconciliation.
+> **Current integration guidance:** references below to `retail.settlement.completed` describe historical behavior. That event is no longer published. See [collection and reconciliation](/tutorials/fiat-accounts#collecting-deposits-into-your-operating-account).
 
 **An on-ramp order can be paid from the fiat account you issued the customer.** Instead of wiring the order's fiat to a vendor and calling `confirm-payment-sent`, the customer transfers the amount into their own account and the order moves on by itself.
 
@@ -219,7 +219,7 @@ Error codes removed: `CLIENT_NOT_APPROVED`, `ACCOUNT_HOLDER_NOT_FOUND`, `IDENTIF
 
 ## 2026-09-09
 
-> **Current integration guidance:** references below to `retail.settlement.completed` describe historical behavior. That event is no longer published. See collection and reconciliation.
+> **Current integration guidance:** references below to `retail.settlement.completed` describe historical behavior. That event is no longer published. See [collection and reconciliation](/tutorials/fiat-accounts#collecting-deposits-into-your-operating-account).
 
 **Retail accounts became Fiat accounts, and the `/api/v1/partner/retail/*` endpoints were removed.** Superseded by 2026-09-10 and 2026-09-18.
 
@@ -272,7 +272,7 @@ Neither appears on a widget order: your customer funded that escrow and signs fo
 
 ## 2026-08-26
 
-> **Current integration guidance:** references below to `retail.settlement.completed` describe historical behavior. That event is no longer published. See collection and reconciliation.
+> **Current integration guidance:** references below to `retail.settlement.completed` describe historical behavior. That event is no longer published. See [collection and reconciliation](/tutorials/fiat-accounts#collecting-deposits-into-your-operating-account).
 
 **`allowed_actions` is now empty for a widget order.** It is derived from crypto custody as well as status, so it no longer lists actions that would return `404`. A widget order returns `"allowed_actions": []` at every status, including `awaiting_crypto_transfer_authorization`, where it used to list `["authorize-crypto-transfer", "cancel"]` and both calls then failed.
 
@@ -308,7 +308,7 @@ This closes the gap noted in the 2026-08-25 entry. An action listed in `allowed_
 
 **Chinese mobile wallets pay Chinese nationals only, and WeChat pays fewer of them than Alipay.** Both wallets verify the account holder against a Chinese national ID, so a foreign resident's Alipay or WeChat account cannot receive on the `ewallet` format; use a bank format for those beneficiaries.
 
-* `alipay` settles to the sender themselves, to family, or to a third party. (Since 2026-09-01: self or family only; see Third-party payouts.)
+* `alipay` settles to the sender themselves, to family, or to a third party. (Since 2026-09-01: self or family only; see [Third-party payouts](/tutorials/third-party-payouts#who-may-be-paid-on-a-chinese-wallet).)
 * `wechat-pay` settles to the sender themselves or to family only. A `wechat-pay` destination quoted as `supplier`, `employee` or `friend` is refused before any money moves.
 * The receiving wallet may ask the beneficiary to evidence the declared relationship (proof of income for a payment to the sender themselves, proof of the relationship for family). If the beneficiary cannot, the payment can be held inside the wallet.
 * Paying a Chinese company from your company (B2B) is not available on this rail yet.

@@ -36,7 +36,7 @@ The "Trade with Me" feature allows Unigox vendors to create personalized trading
 3. System searches for your best-matching offer first
 4. Customer starts trade with you and you receive new trade request notification
 
-If you ignore trade request, customer falls back to [regular matching t](/how-it-works/how-offer-matching-works.md)[o find next best available offer](/how-it-works/how-offer-matching-works.md).
+If you ignore trade request, customer falls back to [regular matching to find next best available offer](/how-it-works/how-offer-matching-works).
 
 ### Requirements for Successful Matching with your offers
 
@@ -62,4 +62,4 @@ Q: Link shows "no offers available"
 * Check if you're temporarily offline
 * Verify the currency pair is correct in the URL
 * Ensure your payment methods are properly configured
-* Unigox matches different payment methods if they have the same payment network - see [how it works](/how-it-works/how-offer-matching-works.md)
+* Unigox matches different payment methods if they have the same payment network - see [how it works](/how-it-works/how-offer-matching-works)

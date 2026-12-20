@@ -2,7 +2,7 @@
 
 Unigox uses own appchain (currently XAI blockchain) for multiple reasons.
 
-1. Users can transact with each other [without requiring a separate gas token](/how-it-works/gasless-non-custodial-wallet.md) like ETH, SOL or XAI.
+1. Users can transact with each other [without requiring a separate gas token](/how-it-works/gasless-non-custodial-wallet) like ETH, SOL or XAI.
 2. Users can transact with each other on super cheap and blazing fast Unigox appchain
 3. Escrow contract is EVM-based Gnosis Safe battle-tested contract
 4. Adding support for more blockchains does not require us to implement new escrow contracts for every new blockchain
@@ -17,7 +17,7 @@ Unigox uses own appchain (currently XAI blockchain) for multiple reasons.
 
 If you buy cryptocurrency on Unigox, your cryptocurrency is sent to your Unigox appchain address upon escrow release.
 
-You can continue using Unigox wallet within appchain and send money to other users instantly and without gas token requirement. Alternatively, you can bridge out cryptocurrency to any other of the [supported chains](/how-it-works/supported-assets-and-blockchains.md#blockchains) in EVM network and Solana.
+You can continue using Unigox wallet within appchain and send money to other users instantly and without gas token requirement. Alternatively, you can bridge out cryptocurrency to any other of the [supported chains](/how-it-works/supported-assets-and-blockchains#blockchains) in EVM network and Solana.
 
 ### Selling cryptocurrency
 
@@ -25,6 +25,6 @@ When you sell cryptocurrency, you deposit cryptocurrency directly to Unigox's pr
 
 ### Using Unigox
 
-You are free to bridge out cryptocurrency to any of our [supported chains](/how-it-works/supported-assets-and-blockchains.md#blockchains).
+You are free to bridge out cryptocurrency to any of our [supported chains](/how-it-works/supported-assets-and-blockchains#blockchains).
 
 You can send and receive cryptocurrency on Unigox appchain at near-zero cost and almost instantly without paying any gas fees.&#x20;

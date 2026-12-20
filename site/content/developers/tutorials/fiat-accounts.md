@@ -27,7 +27,7 @@ Your partner account
         └── orders             — conversion; an on-ramp may be funded from the account
 ```
 
-Accounts are held by individuals. Accounts issued to a company you onboarded through KYB are on their own endpoints: see Business customers.
+Accounts are held by individuals. Accounts issued to a company you onboarded through KYB are on their own endpoints: see [Business customers](/tutorials/business-customers).
 
 ## What you can and cannot do
 
@@ -226,7 +226,7 @@ For partners with collection enabled, the flow is:
 3. Unigox automatically collects eligible incoming credits into your configured operating account. A credit claimed to fund an on-ramp order follows that order instead and is not also collected. Your integration does not submit a separate transfer request.
 4. Read your operating account's balances and ledger to reconcile the collected funds. Conversion and crypto withdrawal are separate operations, not an automatic consequence of the deposit.
 
-Conversion and withdrawal are available in the B2B portal. The new Partner API flow is described below and is marked unavailable until its deployment. Both use your own UNIGOX wallet as the withdrawal destination; onward delivery to customers is outside this flow.
+Conversion and withdrawal are available in the B2B portal. The Partner API flow below requires a configured operating account. Confirm access with Unigox before using it. Both use your own UNIGOX wallet as the withdrawal destination; onward delivery to customers is outside this flow.
 
 **Confirm the setup with Unigox before accepting deposits.** Collection is off by default and enabled separately for each partner. Your retail accounts product must remain active, and an operating account must be configured as the collection destination. Account issuance being enabled in `GET /fiat-accounts/config` does not confirm that collection is enabled. An IBAN in your company's own name is a separate account-opening requirement; do not assume that collection creates one.
 
@@ -325,7 +325,7 @@ Register your endpoint with `POST /api/v1/partner/webhooks` as usual; there is n
 
 `fiat_account.deposit.received` does not confirm collection into your operating account. See [collection and reconciliation](#collecting-deposits-into-your-operating-account); `retail.settlement.completed` is no longer published.
 
-Accounts of business customers send `fiat_account.deposit.received` too, with `holder_type: business`, and `fiat_account.payment.sent` when money leaves. See Business customers: Webhooks.
+Accounts of business customers send `fiat_account.deposit.received` too, with `holder_type: business`, and `fiat_account.payment.sent` when money leaves. See [Business customers: Webhooks](/tutorials/business-customers#webhooks).
 
 ## Paying for an on-ramp from the account
 
