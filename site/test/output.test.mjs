@@ -8,6 +8,12 @@ import { localMedia } from '../scripts/output.mjs'
 
 const spaces = await Promise.all(verificationSpaces().map(buildInventory))
 
+test('a developers-only checkout never silently accepts an unchecked Guide link', async () => {
+  const developers = structuredClone(spaces.find(item => item.space === 'developers'))
+  developers.pages[0].links.push('https://guide.unigox.com/user-guides/missing')
+  await assert.rejects(verifyLinks([developers]), /Guide inventory/)
+})
+
 test('resolve all same-site and cross-site article links, assets and anchors', async () => {
   await verifyLinks(spaces)
   const copy = structuredClone(spaces)
