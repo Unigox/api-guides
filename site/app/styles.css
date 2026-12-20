@@ -38,6 +38,13 @@ article, .article { min-width: 0; overflow-wrap: anywhere; }
 .article { line-height: 1.75; }
 .article a, .operation-row a { color: var(--color-fd-primary); text-underline-offset: .22em; }
 .article img { max-width: 100%; height: auto; margin: 1.5rem auto; border-radius: .65rem; }
+.intro #jump-right-in + ul {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1.6rem; padding: 0; list-style: none;
+}
+.intro #jump-right-in + ul li { margin: 0; padding: 0; font-size: .94rem; line-height: 1.5; }
+.intro #jump-right-in + ul p { margin: .55rem 0 0; }
+.intro #jump-right-in + ul img { margin: 0; aspect-ratio: 1.9; object-fit: cover; }
 .article table { display: block; overflow: auto; }
 .article table th { text-align: left; }
 .article table :is(th,td) { min-width: 7rem; }

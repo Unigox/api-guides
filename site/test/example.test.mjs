@@ -10,6 +10,14 @@ test('reject malformed JSON, unpublished methods and dummy credentials without l
     ['X-API-Key: ' + 'dummy'.repeat(10), /credential/],
     ['POST /api/v1/partner/new/hidden', /unpublished/],
   ]) assert.throws(() => checkExamples('test', source, []), cause)
+  const ops = [{ method: 'GET', path: '/health' }, { method: 'GET', path: '/api/v1/partner/users/{id}' }]
+  for (const bad of ['GET /health/live', 'GET /health-test', 'GET /health.internal',
+    'GET /api/v1/partner/users/search', 'POST   "/api/v1/partner/users/{id}"',
+    'https://api.unigox.com/api/v1/secret']) {
+    assert.throws(() => checkExamples('test', bad, ops), /unpublished/)
+  }
+  assert.throws(() => checkExamples('test', 'ghp\\_' + 'dummy'.repeat(10), ops), /credential/)
+  checkExamples('test', 'GET /health. GET /api/v1/partner/users/{user_uuid}', ops)
 })
 
 test('published examples and generated code fences are safe to display', async () => {

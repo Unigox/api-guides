@@ -11,7 +11,7 @@ const integrity = 'YEoz7xv9WPxM+T6ZAeV2/3axyChLyZQn9/od1HC1EFV2PtGI+uSfC995VVZmh
 export function editorConfig({ space, pages }, mode) {
   const common = { load_config_file: false, site_url: base(space), local_backend: false,
     media_folder: 'site/content/' + space + '/media', public_folder: '/media' }
-  const fields = [{ name: 'body', label: 'Article (keep the first heading)', widget: 'markdown' }]
+  const fields = [{ name: 'body', label: 'Article (keep the first heading)', widget: 'markdown', modes: ['raw'] }]
   if (mode === 'demo') return { ...common, backend: { name: 'test-repo' },
     collections: [{ name: 'demo', label: 'Practice only · resets on reload', folder: 'demo', create: true,
       fields: [{ name: 'title', label: 'Practice title', widget: 'string' }, ...fields] }] }

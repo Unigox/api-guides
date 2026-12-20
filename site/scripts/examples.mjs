@@ -5,7 +5,7 @@ import { visit } from 'unist-util-visit'
 const parser = unified().use(remarkParse)
 const credential = /-----BEGIN [\w ]*PRIVATE KEY-----|(?:x-api-key|authorization|client_secret|api[_-]?key)\b["']?\s*[:=]\s*["']?(?:bearer\s+)?[\w.+/=-]{16,}|\b(?:ghp_|github_pat_|sk_live_)\w{16,}/i
 export function checkExamples(slug, markdown, operations, digest) {
-  if (credential.test(markdown)) throw new Error('Potential credential in ' + slug)
+  if (credential.test(markdown) || credential.test(markdown.replaceAll('\\_', '_'))) throw new Error('Potential credential in ' + slug)
   visit(parser.parse(markdown), 'code', node => {
     if (node.lang?.toLowerCase() !== 'json') return
     try { JSON.parse(node.value) } catch {
@@ -15,12 +15,15 @@ export function checkExamples(slug, markdown, operations, digest) {
   // This dated, explicitly superseded release records the old routes that were replaced.
   const active = (slug === 'changelog' ? markdown.replace(/^## 2026-09-09\n[\s\S]*?(?=^## 2026-09-08$)/m, '') : markdown)
     .replaceAll('\\_', '_')
-  for (const [,method,path] of active.matchAll(/\b(GET|HEAD|PUT|POST|DELETE|PATCH) (?:https:\/\/api\.unigox\.com)?(\/api\/v1\/[\w/{}-]+|\/health\b)/g)) {
+  const mentions = /(?:\b(GET|HEAD|PUT|POST|DELETE|PATCH)\s+["'\x60]?(?:https:\/\/api\.unigox\.com)?|https:\/\/api\.unigox\.com)((?:\/api\/v1\/|\/health)[\w/{}:%.~-]*)/g
+  for (const [,method,raw] of active.matchAll(mentions)) {
+    const path = raw.replace(/\.$/, '')
     const target = path.split('/')
     const known = operations.some(op => {
       const expected = op.path.split('/')
-      return op.method === method && expected.length === target.length &&
-        expected.every((part,i) => part === target[i] || (/^\{[^}]+\}$/.test(part) && target[i]))
+      return (!method || op.method === method) && expected.length === target.length &&
+        expected.every((part,i) => part === target[i] || (/^\{[^}]+\}$/.test(part) &&
+          /^(?:\{[\w-]+\}|(?:(?:business|retail)_)?\d+|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i.test(target[i])))
     })
     // The pinned November contract quotes this path verbatim inside an error response.
     // Do not generate an operation for it or permit the exception in any new artifact.
