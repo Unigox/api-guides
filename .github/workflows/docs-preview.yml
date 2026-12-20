@@ -106,10 +106,12 @@ jobs:
           printf '%s\n' "$GITHUB_SHA" > "$root/revision.txt"
           tar -czf site.tar.gz -C "$root" .
           tag="docs-$GITHUB_SHA"
-          if gh release view "$tag" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fxq site.tar.gz; then
-            echo "Already published $tag"
-            exit 0
-          fi
-          gh release create "$tag" site.tar.gz -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          if ! gh release create "$tag" site.tar.gz -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --prerelease --latest=false --title "Verified docs: ${GITHUB_SHA:0:12}" \
-            --notes "Static files for https://developers.unigox.com. The host tracks only the current main commit."
+            --notes "Static files for https://developers.unigox.com. The host tracks only the current main commit."; then
+            # Only an already-published bundle for this exact revision counts as a successful retry.
+            echo "Checking for a complete prior release of $tag"
+            gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" |
+              jq -e --arg tag "$tag" '.draft == false and .tag_name == $tag and
+                any(.assets[]; .name == "site.tar.gz" and .state == "uploaded" and .size > 0)'
+          fi

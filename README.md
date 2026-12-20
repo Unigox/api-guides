@@ -14,7 +14,7 @@ Draft on a branch; keep pending features out of the public site tree and the rel
 
 ## Publication
 
-PRs produce previews only. On a successful `main` build, GitHub Actions publishes static files as a prerelease named `docs-<commit>`, separate from API versions. The host checks for the current main commit, keeps the previous version on failure, and never runs code from the archive. Check [revision.txt](https://developers.unigox.com/revision.txt) against the full commit SHA. Retry a failed build using **Actions → Self-hosted documentation** on main. Server runtime changes are a separate operator rollout.
+PRs produce previews only. On a successful `main` build, GitHub Actions publishes static files as a prerelease tagged `docs-<commit>`, separate from API versions. The host checks for the current main commit, keeps the previous version on failure, and never runs code from the archive. Check [revision.txt](https://developers.unigox.com/revision.txt) against the full commit SHA. Retry a failed build using **Actions → Self-hosted documentation** on main. If an interrupted upload leaves a draft release, inspect it and remove only the incomplete draft before retrying. Server runtime changes are a separate operator rollout.
 
 The [old GitBook workflows](.github/retired-gitbook) are inactive rollback references. For the historical publication procedure see [the pre-cutover README](https://github.com/Unigox/api-guides/blob/1a5e87ec3d07a4b4d68d2b13b7c5970aab96e203/README.md); do not use it to release the site.
 
@@ -23,7 +23,7 @@ The [old GitBook workflows](.github/retired-gitbook) are inactive rollback refer
 ## Widget integration documentation
 
 - [Integration Guide](./integration-guide/README.md) links the widget and Partner API instructions.
-- [Widget and API integration](./integration-guide/partner-integration-instructions.md) is the source for the existing `integration-guide/partner-integration-instructions` page.
+- [Edit the published Widget and API integration article in Unigox/guide](https://github.com/Unigox/guide/blob/main/site/content/guide/integration-guide/partner-integration-instructions.md). This repository keeps [the working draft](./integration-guide/partner-integration-instructions.md).
 - [Personal widget settings](./integration-guide/partner-integration-instructions.md#personal-widget-settings) describes the upcoming per-user fee configuration. **Not available yet.**
 
 The personal section is prepared ahead of release. Keep its availability notice and the linked `Unreleased` changelog entry until the coordinated feature is live. Only the released site tree is served to partners. Existing company widget and Partner API instructions retain their own settings and authorization contract.
