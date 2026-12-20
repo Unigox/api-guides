@@ -22,11 +22,14 @@ test('the first release matches the published operation set, not the draft on ma
 
 test('the release pin is immutable and the artifact validates independently', async () => {
   const release = JSON.parse(await readFile(new URL('../release.json', import.meta.url)))
-  const { digest } = await releasedContract()
+  const { digest, spec } = await releasedContract()
   assert.equal(digest, release.artifactSha256)
   if (release.commit === initial.commit) {
     assert.equal(release.omitHeldT1Example, true)
-    assert.equal(digest, '2e7e0770bcd5ff30a4e96bdee84ff62333d9691ab2c629355f9f252ab0376fc8')
+    assert.equal(digest, '785e31e8c8c44a7334650f46a86a3e1ef1ee94f07b379732b3086494e3a0dbdf')
+    const replies = spec.paths['/api/v1/partner/webhooks/test'].post.responses[400].content['application/json']
+    assert.deepEqual(replies.examples.url_not_set.value, { success: false, error: 'WEBHOOK_URL_NOT_SET' })
+    assert.equal(replies.schema.properties.error.type, 'string')
   }
   await assert.rejects(releasedContract({ ...release, sha256: '0'.repeat(64) }), /checksum/)
   await assert.rejects(releasedContract({ ...release, commit: 'main' }), /immutable/)

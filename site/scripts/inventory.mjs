@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { releasedContract, operationIndex } from './contract.mjs'
 import { checkExamples } from './examples.mjs'
+import { verifyPayloads } from './payloads.mjs'
 import { renderMarkdown } from './markdown.mjs'
 import { referenceFor } from './reference.mjs'
 
@@ -12,6 +13,7 @@ export async function buildInventory(space) {
   const navigation = JSON.parse(await read(root, 'navigation.json'))
   const legacy = JSON.parse(await read(root, 'anchors.json'))
   const release = space === 'developers' ? await releasedContract() : null
+  if (release) verifyPayloads(release.spec)
   const include = release ? referenceFor(release.spec, navigation) : () => []
   const pages = []
   for (const article of navigation) {

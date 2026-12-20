@@ -2,5 +2,297 @@
   "commit": "e8d2a763f5347da24df8f6c35d8b4d67749b411b",
   "sha256": "c11ca247cea2627f43eb31198241705cd2b35d09de829df1cd35beb443a02f40",
   "omitHeldT1Example": true,
-  "artifactSha256": "2e7e0770bcd5ff30a4e96bdee84ff62333d9691ab2c629355f9f252ab0376fc8"
+  "webhookTest": {
+    "description": [
+      "Send one signed test event to your configured webhook URL. Check its HMAC-SHA256 signature just as you would for a real event. A test is not retried and does not appear in `GET /api/v1/partner/webhooks/events`.",
+      "",
+      "An empty body or `{}` sends `ping` with empty `data`. To test a sample instead, send a JSON body such as `{\"event_type\":\"fiat_account.balance.changed\"}`. The maximum body size is 4096 bytes.",
+      "",
+      "| `event_type` | Sample |",
+      "| --- | --- |",
+      "| `ping` | Same as no body. |",
+      "| `order.status.changed` | A completed off-ramp order. |",
+      "| `fiat_account.balance.changed` | A euro account balance update. Omit `holder_type` or use `retail`. |",
+      "| `fiat_account.deposit.received` | A credit on an issued account. `holder_type`: `retail` (default) or `business`. |",
+      "| `fiat_account.payment.sent` | Money leaving a business account. |",
+      "| `fiat_account.payment.updated` | A business account payment with `status: pending`. |",
+      "| `business_customer.kyb.updated` | A business customer's KYB reaching `approved`. |",
+      "",
+      "All test `event_id` values start with `evt_test_`. The `ping` envelope omits the `test` flag. Other samples include `\"test\": true` in the signed envelope and use placeholder IDs in `data`.",
+      "",
+      "For HTTP 400, read the top-level `error` string. An unsupported event returns the list of supported values. HTTP 200 means the test ran; check `data.delivered` to see whether your endpoint accepted it."
+    ],
+    "events": [
+      "ping",
+      "order.status.changed",
+      "fiat_account.balance.changed",
+      "fiat_account.deposit.received",
+      "fiat_account.payment.sent",
+      "fiat_account.payment.updated",
+      "business_customer.kyb.updated"
+    ],
+    "holderRule": "Optional. For `fiat_account.balance.changed`, omit or use `retail`. For `fiat_account.deposit.received`, choose `retail` (default) or `business`. For `fiat_account.payment.sent` and `fiat_account.payment.updated`, omit or use `business`. Omit for all other events.",
+    "sharedBalance": {
+      "summary": "A retail EUR account balance update",
+      "value": {
+        "event_type": "fiat_account.balance.changed"
+      }
+    },
+    "badRequest": "Webhook URL missing or not allowed, body unreadable, malformed or larger than 4096 bytes, or unsupported event_type or holder_type."
+  },
+  "artifactSha256": "785e31e8c8c44a7334650f46a86a3e1ef1ee94f07b379732b3086494e3a0dbdf",
+  "responses": {
+    "getSendOutRoutes": {
+      "status": 200,
+      "schema": {
+        "type": "object",
+        "required": [
+          "success",
+          "data"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "crypto",
+              "routes"
+            ],
+            "properties": {
+              "crypto": {
+                "type": "string"
+              },
+              "routes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "destination_chain",
+                    "chain_id",
+                    "chain_type",
+                    "token"
+                  ],
+                  "properties": {
+                    "destination_chain": {
+                      "type": "string"
+                    },
+                    "chain_id": {
+                      "type": "string"
+                    },
+                    "chain_type": {
+                      "type": "string"
+                    },
+                    "token": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "address",
+                        "decimals"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "address": {
+                          "type": "string"
+                        },
+                        "decimals": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "getBridgeAuthorizationParameters": {
+      "status": 200,
+      "schema": {
+        "type": "object",
+        "required": [
+          "success",
+          "data"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "order_id",
+              "chain_id",
+              "rpc_url",
+              "token_address",
+              "forwarder_address",
+              "solver_address",
+              "sender_address",
+              "amount_atomic",
+              "amount_human",
+              "crypto_currency",
+              "crypto_decimals",
+              "recommended_gas",
+              "recommended_ttl",
+              "transfer_data",
+              "forwarder_nonce",
+              "quote_id",
+              "to_amount",
+              "destination_chain",
+              "destination_address",
+              "expires_at",
+              "authorization_path"
+            ],
+            "properties": {
+              "order_id": {
+                "type": "string"
+              },
+              "chain_id": {
+                "type": "string"
+              },
+              "rpc_url": {
+                "type": "string"
+              },
+              "token_address": {
+                "type": "string"
+              },
+              "forwarder_address": {
+                "type": "string"
+              },
+              "solver_address": {
+                "type": "string"
+              },
+              "sender_address": {
+                "type": "string"
+              },
+              "amount_atomic": {
+                "type": "string"
+              },
+              "amount_human": {
+                "type": "string"
+              },
+              "crypto_currency": {
+                "type": "string"
+              },
+              "crypto_decimals": {
+                "type": "integer"
+              },
+              "recommended_gas": {
+                "type": "string"
+              },
+              "recommended_ttl": {
+                "type": "integer"
+              },
+              "transfer_data": {
+                "type": "string"
+              },
+              "forwarder_nonce": {
+                "type": "string"
+              },
+              "quote_id": {
+                "type": "string"
+              },
+              "to_amount": {
+                "type": "string"
+              },
+              "destination_chain": {
+                "type": "string"
+              },
+              "destination_address": {
+                "type": "string"
+              },
+              "expires_at": {
+                "type": "string"
+              },
+              "authorization_path": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "authorizeBridge": {
+      "status": 200,
+      "schema": {
+        "type": "object",
+        "required": [
+          "success",
+          "data"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "order_id",
+              "status",
+              "from_tx_hash"
+            ],
+            "properties": {
+              "order_id": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "from_tx_hash": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "data": {
+        "from_tx_hash": "example-job-id"
+      }
+    },
+    "testPingWebhook": {
+      "status": 400,
+      "schema": {
+        "type": "object",
+        "required": [
+          "success",
+          "error"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "values": {
+        "url_not_set": {
+          "success": false,
+          "error": "WEBHOOK_URL_NOT_SET"
+        },
+        "unsupported_event": {
+          "success": false,
+          "error": "unsupported event_type; supported: business_customer.kyb.updated, fiat_account.balance.changed, fiat_account.deposit.received, fiat_account.payment.sent, fiat_account.payment.updated, order.status.changed, ping"
+        }
+      }
+    }
+  }
 }

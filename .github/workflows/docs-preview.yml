@@ -49,7 +49,8 @@ jobs:
       - run: npm run typecheck
       - name: Check final HTML, legacy bookmarks, downloads, index and read-only MCP
         run: node scripts/smoke.mjs "$DOCS_SPACE"
-      - name: Compare release to last verified publication; separately report unreleased work
+      - name: Report API changes since publication (informational) and unreleased work
+        id: compatibility
         if: matrix.space == 'developers'
         env:
           BEFORE: ${{ vars.PARTNER_DOCS_PUBLISHED_REVISION || 'gitbook' }}
@@ -61,11 +62,13 @@ jobs:
           curl --fail --location --retry 3 --max-time 90 --output "$RUNNER_TEMP/oasdiff.tar.gz" https://github.com/oasdiff/oasdiff/releases/download/v1.46.0/oasdiff_1.46.0_linux_amd64.tar.gz
           echo "f426537c8798109d096d2b72e63b02bfcc1de03f3b732c215032b872f76b39c9  $RUNNER_TEMP/oasdiff.tar.gz" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/oasdiff.tar.gz" -C "$RUNNER_TEMP" oasdiff
-          "$RUNNER_TEMP/oasdiff" breaking reports/previous.json out/openapi.json --fail-on WARN --format markdown | tee reports/compatibility.md
+          # Production is authoritative. Report historical differences, never require the old response.
+          "$RUNNER_TEMP/oasdiff" changelog reports/previous.json out/openapi.json --format markdown | tee reports/compatibility.md
       - name: Save review bundle only (no deployment)
+        if: success() || (failure() && steps.compatibility.outcome == 'failure')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: docs-${{ matrix.space }}-${{ github.sha }}
+          name: ${{ steps.compatibility.outcome == 'failure' && 'blocked-review-only' || 'docs' }}-${{ matrix.space }}-${{ github.sha }}
           path: |
             site/out/
             site/reports/
