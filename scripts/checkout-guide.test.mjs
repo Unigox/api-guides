@@ -34,7 +34,7 @@ test("every developers.unigox.com page the crypto guides link to is one this rep
   for (const page of CHECKOUT_PAGES) {
     assert.ok(existsSync(new URL(`../${page}`, import.meta.url)), page);
     assert.ok(guides.some((g) => g.source === page), `${page} is not published`);
-    assert.match(read(".github/workflows/publish-memo-guides.yml"), new RegExp(`- ${page.replace(".", "\\.")}\\n`), `a change to ${page} runs the publish job`);
+    assert.match(read(".github/retired-gitbook/publish-memo-guides.yml"), new RegExp(`- ${page.replace(".", "\\.")}\\n`), `the archived GitBook job covered ${page}`);
   }
 });
 

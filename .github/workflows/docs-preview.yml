@@ -45,6 +45,9 @@ jobs:
         run: |
           npm ci --ignore-scripts
           npm ci --prefix server --ignore-scripts
+      - name: Check legacy source consistency
+        working-directory: .
+        run: node --test scripts/*.test.mjs
       - run: npm test
       - run: npm run build
       - run: npm run typecheck
@@ -65,7 +68,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/oasdiff.tar.gz" -C "$RUNNER_TEMP" oasdiff
           # Production is authoritative. Report historical differences, never require the old response.
           "$RUNNER_TEMP/oasdiff" changelog reports/previous.json out/openapi.json --format markdown | tee reports/compatibility.md
-      - name: Save review bundle only (no deployment)
+      - name: Save preview and API reports
         if: success() || (failure() && steps.compatibility.outcome == 'failure')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -75,3 +78,40 @@ jobs:
             site/reports/
           if-no-files-found: error
           retention-days: 7
+
+  publish:
+    name: Publish verified developers files
+    needs: preview
+    if: github.repository == 'Unigox/api-guides' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      # No checkout or product code runs in the write-enabled job.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: docs-developers-${{ github.sha }}
+          path: bundle
+      - name: Publish only static files for this main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          root=bundle/out
+          test -s "$root/index.html"
+          jq -e '.space == "developers" and .origin == "https://developers.unigox.com"' "$root/docs-manifest.json"
+          test ! -e "$root/admin"
+          test ! -e "$root/editor-auth"
+          printf '%s\n' "$GITHUB_SHA" > "$root/revision.txt"
+          tar -czf site.tar.gz -C "$root" .
+          tag="docs-$GITHUB_SHA"
+          if ! gh release create "$tag" site.tar.gz -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --latest=false --title "Verified docs: ${GITHUB_SHA:0:12}" \
+            --notes "Static files for https://developers.unigox.com. The host tracks only the current main commit."; then
+            # Only an already-published bundle for this exact revision counts as a successful retry.
+            echo "Checking for a complete prior release of $tag"
+            gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" |
+              jq -e --arg tag "$tag" '.draft == false and .tag_name == $tag and
+                any(.assets[]; .name == "site.tar.gz" and .state == "uploaded" and .size > 0)'
+          fi
