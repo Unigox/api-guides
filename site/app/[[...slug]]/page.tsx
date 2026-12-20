@@ -57,7 +57,7 @@ export default async function Document(props: Props) {
     <DocsTitle>{page.title}</DocsTitle>
     <DocsBody>
       {page.html && <div className={route.path === '/' ? 'article intro' : 'article'} dangerouslySetInnerHTML={{ __html: page.html }} />}
-      {page.endpoints?.map(item => <section key={item.anchor} className="operation-row">
+      {page.endpoints?.map(item => <section key={item.slug} className="operation-row">
         {item.fullAnchor && <span id={item.fullAnchor} />}
         <h2 id={item.anchor}><a href={'/' + item.slug}>{item.title} <ArrowUpRight size={18}/></a></h2>
         <code>{item.code}</code> <small>{item.access}</small>

@@ -13,7 +13,7 @@ test('the first release matches the published operation set, not the draft on ma
   const { spec, digest } = await releasedContract(initial)
   const operations = operationIndex(spec)
   assert.equal(operations.length, 87)
-  assert.match(digest, /^[a-f0-9]{64}$/)
+  assert.equal(digest, initial.artifactSha256)
   assert.equal(operations.find(op => op.path.endsWith('/partner/liquidity')).id, 'getPartnerLiquidity')
   assert.equal(operations.some(op => op.path.includes('/partner/crypto/')), false)
   assert.equal(operations.find(op => op.path.endsWith('/offramp/estimate')).auth, false)
@@ -37,6 +37,9 @@ test('a placeholder rename is a compatibility change, not a removed endpoint', (
     } } },
   } })
   const before = example('id', ['name'])
+  assert.deepEqual(changeReport(before, example('user_uuid', ['name'])), {
+    added: [], removed: [], changed: ['POST /users/{user_uuid}'], sharedChanged: false,
+  })
   assert.deepEqual(changeReport(before, structuredClone(before)).changed, [])
   assert.deepEqual(changeReport(before, example('id', ['name', 'country'])).changed, ['POST /users/{id}'])
   for (const override of [{ servers: [{ url: '/v2' }] }, { parameters: [{ name: 'ref', in: 'query' }] }]) {
@@ -50,9 +53,19 @@ test('a placeholder rename is a compatibility change, not a removed endpoint', (
   })
   after.paths['/users/{user_uuid}'].get = { operationId: 'saveUser' }
   assert.throws(() => operationIndex(after), /duplicate/)
+  const extra = structuredClone(before)
+  extra.paths['/users/{id}'].get = { operationId: 'getUser' }
+  assert.deepEqual(changeReport(before, extra), {
+    added: ['GET /users/{id}'], removed: [], changed: [], sharedChanged: false,
+  })
 })
 
 test('an unpublished schema change counts even if all paths are the same', () => {
-  const spec = { paths: {}, components: { schemas: {} } }
-  assert.equal(changeReport(spec, { ...spec, components: { schemas: { Status: { enum: ['pending'] } } } }).sharedChanged, true)
+  assert.throws(() => operationIndex({ paths: { '/test': { $ref: '#/components/pathItems/A' } } }), /Bundle/)
+  assert.throws(() => operationIndex({ paths: { '/test': {} } }), /empty path/)
+  const spec = { paths: { '/status': { get: { operationId: 'status' } } }, components: { schemas: {} } }
+  const next = structuredClone(spec)
+  assert.equal(changeReport(spec, next).sharedChanged, false)
+  next.components.schemas.Status = { enum: ['pending'] }
+  assert.deepEqual(changeReport(spec, next), { added: [], removed: [], changed: [], sharedChanged: true })
 })

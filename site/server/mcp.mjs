@@ -21,7 +21,8 @@ export function documentationTools(manifest, documents) {
         .map(doc => ({ doc, score: terms.filter(term => doc.title.toLowerCase().includes(term)).length }))
         .sort((a, b) => b.score - a.score).slice(0, 8)
       return text(ranked.map(({ doc }) => {
-        const start = Math.max(0, doc.markdown.toLowerCase().indexOf(terms[0]) - 80)
+        const match = new RegExp(terms[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'iu').exec(doc.markdown)
+        const start = Math.max(0, (match?.index ?? 0) - 80)
         return doc.title + '\n' + doc.url + '\n' + doc.markdown.slice(start, start + 320)
       }).join('\n\n') || 'No published pages found.')
     })
@@ -33,6 +34,7 @@ export function documentationTools(manifest, documents) {
     }, ({ path, offset }) => {
       const doc = documents.find(entry => [entry.path, entry.url, '/' + entry.slug + '.md', entry.markdownUrl].includes(path))
       if (!doc) return text('Unknown published page.', true)
+      if (offset >= doc.markdown.length) return text('Offset past end of page.', true)
       const end = offset + 24000
       return text(doc.markdown.slice(offset, end) + (doc.markdown.length > end ? '\n\nNext offset: ' + end : ''))
     })

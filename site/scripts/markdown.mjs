@@ -35,16 +35,17 @@ export function renderMarkdown(markdown, legacy = []) {
       const slug = slugger.slug(title).replace(/-+/g, '-')
       const normalized = title.toLowerCase().replaceAll('&', ' and ').replace(/['’]/g, '').replace(/[^\p{L}\d_.]+/gu, '-').replace(/^-|-$/g, '')
       const id = [slug, normalized, 'id-' + normalized].find(key => legacy.includes(key)) ?? slug
-      if (!id || toc.some(item => item.id === id)) throw new Error('Empty or repeated heading: ' + title)
+      if (!id || aliases.includes(id) || toc.some(item => item.id === id)) throw new Error('Empty or repeated heading: ' + title)
       properties.id = id
       if (legacy.includes('tab-' + id)) {
+        if (toc.some(item => item.id === 'tab-' + id)) throw new Error('Duplicate tab: ' + title)
         aliases.push('tab-' + id)
         node.children.unshift({ type: 'element', tagName: 'span', properties: { id: 'tab-' + id }, children: [] })
       }
       toc.push({ id, title, depth: Number(tagName.slice(1)) })
     }
     if (tagName === 'img') {
-      if (!properties.src?.startsWith('/media/') || properties.src.includes('..')) throw new Error('Unmanaged image in article')
+      if (!/^\/media\/[a-zA-Z0-9_-]+\.(png|jpe?g|gif|webp)$/i.test(properties.src)) throw new Error('Unmanaged image in article')
       properties.loading = 'lazy'
       properties.decoding = 'async'
       links.push(properties.src)

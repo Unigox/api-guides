@@ -50,6 +50,7 @@ test('MCP lists only public documentation tools on both paths and can only read 
   const get = path => rpc('tools/call', { name: 'get_page', arguments: { path } })
   assert.match((await get('/')).content[0].text, /Partner help/)
   assert.ok((await get('/not-published')).isError)
+  assert.ok((await rpc('tools/call', { name: 'get_page', arguments: { path: '/', offset: 500 } })).isError)
   assert.equal((await fetch(origin + '/mcp')).status, 405)
   assert.equal((await fetch(origin + '/mcp', { method: 'POST', body: 'not JSON' })).status, 415)
   const tooLarge = await fetch(origin + '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json' },

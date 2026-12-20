@@ -12,11 +12,13 @@ export function operationIndex(spec) {
   const seen = new Set()
   const operations = []
   for (const [path, item] of Object.entries(spec.paths)) {
+    if (item.$ref) throw new Error('Bundle path item before indexing: ' + path)
+    if (!Object.keys(item).some(key => methods.has(key))) throw new Error('Unsupported empty path: ' + path)
     const shared = Object.fromEntries(Object.entries(item).filter(([key]) => !methods.has(key)))
     for (const [verb, operation] of Object.entries(item)) {
       if (!methods.has(verb)) continue
       const id = operation.operationId
-      if (!/^[a-zA-Z][\w.-]*$/.test(id ?? '') || seen.has(id.toLowerCase())) {
+      if (typeof id !== 'string' || !/^[a-zA-Z][a-zA-Z0-9-]*$/.test(id) || seen.has(id.toLowerCase())) {
         throw new Error('Missing, invalid or duplicate operationId: ' + verb + ' ' + path)
       }
       seen.add(id.toLowerCase())
@@ -61,12 +63,20 @@ async function sourceBytes(commit) {
     return execFileSync('git', ['show', commit + ':openapi/swagger.yaml'], {
       cwd: import.meta.dirname, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 8 * 1024 * 1024,
     })
-  } catch {
+  } catch (error) {
+    if (error.code !== 'ENOENT' && error.status !== 128) throw error
     // Shallow CI and Docker contexts need only the exact public artifact, never a branch tip.
     const response = await fetch('https://raw.githubusercontent.com/Unigox/api-guides/' + commit + '/openapi/swagger.yaml',
       { signal: AbortSignal.timeout(20000), redirect: 'error' })
     if (!response.ok) throw new Error('Cannot fetch pinned OpenAPI: ' + response.status)
-    return Buffer.from(await response.arrayBuffer())
+    const chunks = []
+    let bytes = 0
+    for await (const chunk of response.body) {
+      bytes += chunk.length
+      if (bytes > 8 * 1024 * 1024) throw new Error('Public spec exceeds 8 MiB')
+      chunks.push(chunk)
+    }
+    return Buffer.concat(chunks)
   }
 }
 

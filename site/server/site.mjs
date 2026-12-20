@@ -43,7 +43,7 @@ export async function serve(root, { port, preview = true }) {
   const tools = documentationTools(manifest, documents)
   const missing = await readFile(join(root, '404.html'))
   const files = sirv(root, { extensions: ['html'], etag: true, maxAge: 0 })
-  const server = createServer({ requestTimeout: 15000, headersTimeout: 10000 }, (req, res) => {
+  function respond(req, res) {
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
     res.setHeader('X-Frame-Options', 'DENY')
@@ -53,17 +53,29 @@ export async function serve(root, { port, preview = true }) {
     if (!url || url.origin !== manifest.origin) return res.writeHead(400).end()
     const { pathname, search } = url
     if (pathname === '/mcp' || pathname === '/~gitbook/mcp') {
-      return handleMcp(req, res, manifest.origin, tools).catch(() => {
-        if (!res.headersSent) res.writeHead(400)
-        res.end()
-      })
+      return handleMcp(req, res, manifest.origin, tools)
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405, { Allow: 'GET, HEAD' }).end()
     if (Object.hasOwn(manifest.redirects, pathname)) {
       return res.writeHead(308, { Location: manifest.redirects[pathname] + search }).end()
     }
     if (pathname.endsWith('.md')) res.setHeader('Content-Type', 'text/markdown; charset=utf-8')
+    if (manifest.space === 'developers' && ['/openapi.json', '/docs/swagger.yaml'].includes(pathname)) {
+      res.setHeader('Access-Control-Allow-Origin', '*')
+    }
     files(req, res, () => res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' }).end(missing))
+  }
+  const server = createServer({ requestTimeout: 15000, headersTimeout: 10000 }, (req, res) => {
+    function fail() {
+      if (res.destroyed || res.writableEnded) return
+      try {
+        if (!res.headersSent) res.writeHead(400)
+        res.end()
+      } catch {
+        res.destroy()
+      }
+    }
+    try { Promise.resolve(respond(req, res)).catch(fail) } catch { fail() }
   })
   server.listen(port, '127.0.0.1')
   await once(server, 'listening')

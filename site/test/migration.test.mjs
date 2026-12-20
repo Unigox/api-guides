@@ -31,9 +31,12 @@ test('the per-operation Markdown honors overrides and new methods appear automat
   const spec = { paths: { '/test/{id}': {
     parameters: [{ ...parameter, description: 'discarded' }],
     get: { tags: ['Test'], operationId: 'getTest', parameters: [{ ...parameter, description: 'specific' }] },
+    post: { tags: ['Test'], operationId: 'createTest' },
   } } }
   const group = { slug: 'testing', tags: ['Test'] }
-  const [detail] = referenceFor(spec, [group])({ ...renderMarkdown(''), ...group })
+  const details = referenceFor(spec, [group])({ ...renderMarkdown(''), ...group })
+  assert.deepEqual(details.map(d => d.slug), ['api-reference/operations/gettest', 'api-reference/operations/createtest'])
+  const [detail] = details
   assert.match(detail.markdown, /specific/)
   assert.doesNotMatch(detail.markdown, /discarded/)
   assert.equal(detail.slug, 'api-reference/operations/gettest')
@@ -41,5 +44,8 @@ test('the per-operation Markdown honors overrides and new methods appear automat
 
 test('rendering cannot execute embedded code or introduce remote images in srcset', () => {
   const { html } = renderMarkdown('<script>alert(1)</script>\n\n<img src="/media/example.png" srcset="https://invalid.test/x 2x">')
-  assert.doesNotMatch(html, /script|srcset|invalid\.test/)
+  assert.match(html, /<img[^>]*src="\/media\/example\.png"/)
+  assert.doesNotMatch(html, /<script|srcset|onerror|javascript:|https?:/i)
+  assert.throws(() => renderMarkdown('![unmanaged](/media/%2e%2e/unmanaged.png)'), /Unmanaged/)
+  assert.throws(() => renderMarkdown('## One\n\n## Tab One', ['one','tab-one']), /repeated heading/)
 })
