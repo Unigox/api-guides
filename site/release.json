@@ -2,7 +2,7 @@
   "commit": "e8d2a763f5347da24df8f6c35d8b4d67749b411b",
   "sha256": "c11ca247cea2627f43eb31198241705cd2b35d09de829df1cd35beb443a02f40",
   "omitHeldT1Example": true,
-  "artifactSha256": "236f9222f304a16696c7154815ecc84c67f05f1d2ce67cb7f62dc6fa33735f42",
+  "artifactSha256": "e659b62aea8a40feb49f2d9d473beedf2c253694b91a50a1112f5a024053c843",
   "responses": {
     "getSendOutRoutes": {
       "status": 200,
@@ -249,6 +249,10 @@
         "url_not_set": {
           "success": false,
           "error": "WEBHOOK_URL_NOT_SET"
+        },
+        "unsupported_event": {
+          "success": false,
+          "error": "unsupported event_type; supported: business_customer.kyb.updated, fiat_account.balance.changed, fiat_account.deposit.received, fiat_account.payment.sent, fiat_account.payment.updated, order.status.changed, ping"
         }
       }
     }
