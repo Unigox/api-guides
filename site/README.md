@@ -1,0 +1,49 @@
+# Documentation previews
+
+Build two static sites in the same repository without deploying the main website. Current GitBook publishing remains in place. A preview is not a release.
+
+## Local review
+
+Use Node 24, npm and a checkout with the published commit available (or network access to its checksum-pinned public source). Run in `site/`:
+
+```sh
+npm ci
+npm test
+DOCS_SPACE=developers npm run build
+npm run typecheck
+node scripts/smoke.mjs developers
+npm start
+```
+
+Open [the preview](http://127.0.0.1:8787). Stop before rebuilding because the next build replaces `out/`. Use `DOCS_SPACE=guide` and `node scripts/smoke.mjs guide` for the general help site. Builds in one checkout are serialized. To host both, keep separate copies of the output and run `node server/index.mjs /path/to/developers /path/to/guide` (ports 8787/8788 by default). Serve immutable release directories, not a mutable checkout. The server binds to loopback, with noindex headers by default. Put approved releases behind TLS. Do not enable indexing during a pilot.
+
+The preview check installs both dependency trees explicitly with scripts disabled, builds each space, tests served pages and compares the proposed release pin to the previous pin. Download either workflow artifact and extract its `out/` to a new directory to preview. Run the server from a reviewed checkout, not from an untrusted artifact. Never put tokens, hidden examples or customer information in this public repository.
+
+## Editing
+
+1. Edit a Markdown article under `content/guide` or `content/developers`. Keep its first line as the only H1. Use root-relative paths, accepted image names in `media/`, and example-only JSON. Verify guidance with the responsible owner. Never execute payment examples against production.
+2. Keep the existing slug, historic anchors in `anchors.json`, and navigation order. For new articles add `navigation.json` entries. For moves add a permanent redirect in `scripts/output.mjs`, update the inventory tests and verify old links. Do not remove history to get a green build.
+3. Open a PR and check both preview artifacts. For an API change include the release evidence, compatibility, availability date, migration steps and dated partner changelog. Keep unrelated product announcements separate.
+4. Editorial change requests are reviewed before merging. Require the preview checks and human review on main before enabling real CMS access.
+
+Optional browser editor: add `DOCS_EDITOR=demo` at build time and open `/admin/` to practice. This is a throwaway test backend; reload discards all entries. No editor ships by default. For GitHub editing use a separate `DOCS_EDITOR=github` build **only after** configuring a trusted, same-origin Decap OAuth bridge at `/editor-auth` and its callback. This repository does not provision OAuth. Authorize only approved GitHub editors. Never expose a client secret to the browser. Confirm a practice PR, review and preview before enabling access. Editors can propose prose changes but not edit generated pages in the CMS.
+
+## Contract and machine-readable outputs
+
+`release.json` selects the immutable public source commit, source checksum and normalized JSON checksum. Do not point it at unreleased work. `node scripts/compare.mjs` reports draft differences, not approval. Confirm API owner evidence, gateway parity, compatibility and rollout before updating the pin. Preserve operation IDs and redirects on rename. Reference groups use the first tag; unmatched or duplicate tags fail closed. Edit contract and navigation sources, never generated endpoints. A breaking diff requires an explicit migration decision and a separately reviewed release path.
+
+Both spaces export `sitemap.xml`, `llms.txt`, `llms-full.txt`, per-page Markdown, search and read-only HTTP MCP at `/mcp` and `/~gitbook/mcp`. The developer site also exports `/openapi.json`, `/docs/swagger.yaml` and `/authentication.md`. The lightweight runtime serves static files and exposes only two MCP tools: `search_docs` and `get_page`. No application session or partner credentials are needed.
+
+The initial migration pin removes one obsolete 409 **example** pointing to a method not in that release and supplies the original missing liquidity ID in `parseContract` (`scripts/contract.mjs`). The response schema is unchanged. Omit `omitHeldT1Example` from the **new** pin when advancing to a new independently verified source. Retain the normalization code so older pins can be compared and restored. Compatibility uses the last **published** docs revision, never the latest merge. During migration the default is the frozen GitBook contract. Set `PARTNER_DOCS_PUBLISHED_REVISION` to the verified 40-character site commit after the first cutover, update only after verifying a later publication, and restore on rollback. An unreadable revision fails the build.
+
+### Try the read-only MCP service
+
+POST JSON-RPC to either MCP path. With the local preview running:
+
+```sh
+curl -sS http://127.0.0.1:8787/mcp \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  --data '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_docs","arguments":{"query":"authentication"}}}'
+```
+
+The response contains `result.content` with text blocks (titles, links and excerpts). For a full page, use `get_page` with `{"path":"/"}` and optionally the returned next `offset`. Unknown paths return `{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"Unknown published page."}],"isError":true}}`. Protocol errors use JSON-RPC `error.code` and `error.message`. Invalid origin, method, body over 32 KiB and media type return HTTP 403, 405, 413 and 415 respectively, with empty bodies.

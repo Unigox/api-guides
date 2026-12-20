@@ -1,0 +1,14 @@
+node_modules/
+.next/
+generated/
+public/
+out/
+.site-build-*/
+output/playwright/
+.playwright-cli/
+*.tsbuildinfo
+.env*
+!.env.example
+next-env.d.ts
+playwright-report/
+test-results/
