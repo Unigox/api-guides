@@ -106,6 +106,16 @@ export async function releasedContract(pin) {
   // Public response corrections are part of the reviewed release pin, not edits to the source file.
   if (pin.responses) {
     if (!pin.omitHeldT1Example) throw new Error('Review historical response overlays')
+    if (pin.webhookTest) {
+      const sample = pin.webhookTest
+      const operation = spec.paths['/api/v1/partner/webhooks/test'].post
+      operation.description = sample.description.join('\n')
+      operation.requestBody.content['application/json'].examples.shared_balance = sample.sharedBalance
+      operation.responses[400].description = sample.badRequest
+      const request = spec.components.schemas.WebhookTestRequest.properties
+      request.event_type.enum = sample.events
+      request.holder_type.description = sample.holderRule
+    }
     const operations = Object.values(spec.paths).flatMap(item => Object.values(item))
     for (const [id, patch] of Object.entries(pin.responses)) {
       const operation = operations.find(o => o.operationId === id)

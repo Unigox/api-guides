@@ -18,6 +18,17 @@ test('webhook test 400s document the observed API error, not the old data.error_
   for (const name of ['url_not_set', 'unsupported_event']) {
     assert.deepEqual(media.examples[name].value, observed[name])
   }
+  const operation = spec.paths[path].post
+  const request = operation.requestBody.content['application/json']
+  const accepted = observed.unsupported_event.error.split('supported: ')[1].split(', ')
+  const fields = spec.components.schemas.WebhookTestRequest.properties
+  assert.deepEqual(fields.event_type.enum.toSorted(), accepted)
+  const table = [...operation.description.matchAll(/^\| `([a-z_.]+)` \|/gm)]
+    .map(match => match[1]).filter(name => name !== 'event_type')
+  assert.deepEqual(table.sort(), accepted)
+  assert.match(fields.holder_type.description, /fiat_account\.balance\.changed.*retail/)
+  assert.deepEqual(request.examples.shared_balance.value, { event_type: 'fiat_account.balance.changed' })
+  assert.match(operation.description, /ping`.*omits.*`test`/)
   const fixture = { paths: { [path]: { post: { operationId: 'testPingWebhook', responses: { 400: response } } } },
     components: spec.components }
   media.examples = Object.fromEntries(Object.entries(observed).map(([name, value]) => [name, { value }]))
@@ -34,7 +45,7 @@ test('release examples must conform to the declared JSON request or response sch
   assert.match(commit, /^[0-9a-f]{40}$/)
   const count = verifyPayloads(spec)
   assert.ok(count > 0, 'Expected examples for the published contract')
-  if (commit === 'e8d2a763f5347da24df8f6c35d8b4d67749b411b') assert.equal(count, 146)
+  if (commit === 'e8d2a763f5347da24df8f6c35d8b4d67749b411b') assert.equal(count, 147)
   const example = { schema: { type: 'object', required: ['name'], properties: { name: { type: 'string' } } },
     example: { name: 'test' } }
   const fixture = { paths: { '/test': { post: { operationId: 'ping', requestBody: {
