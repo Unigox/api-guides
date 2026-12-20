@@ -24,13 +24,21 @@ test('the release pin is immutable and the artifact validates independently', as
   const release = JSON.parse(await readFile(new URL('../release.json', import.meta.url)))
   const { digest } = await releasedContract()
   assert.equal(digest, release.artifactSha256)
-  const { json } = await releasedContract()
-  assert.ok(!json.includes('/orders/{order_id}/settlement-consent'))
-  assert.ok(json.includes('order status'))
   await assert.rejects(releasedContract({ ...release, sha256: '0'.repeat(64) }), /checksum/)
   await assert.rejects(releasedContract({ ...release, commit: 'main' }), /immutable/)
   await assert.rejects(releasedContract({ ...release, artifactSha256: '' }), /checksum/)
   await assert.rejects(releasedContract({ ...release, artifactSha256: '0'.repeat(64) }), /checksum/)
+})
+
+test('the November migration drops only the held example, not its 409 schema or supported examples', async () => {
+  const { spec } = await releasedContract(initial)
+  const examples = spec.paths['/api/v1/partner/orders/{order_id}/confirm-fiat-received']
+    .post.responses['409'].content['application/json'].examples
+  assert.ok(examples.t1_order && examples.status)
+  delete examples.t1_order
+  const migrated = await releasedContract({ ...initial, omitHeldT1Example: true, artifactSha256: '2e7e0770bcd5ff30a4e96bdee84ff62333d9691ab2c629355f9f252ab0376fc8' })
+  assert.ok(!migrated.json.includes('/orders/{order_id}/settlement-consent'))
+  assert.deepEqual(migrated.spec, spec)
 })
 
 test('a placeholder rename is a compatibility change, not a removed endpoint', () => {
