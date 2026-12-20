@@ -1,13 +1,13 @@
 import { copyFile, mkdir, writeFile, mkdtemp } from 'node:fs/promises'
 import { installTrees } from './install-trees.mjs'
 import { join, dirname } from 'node:path'
-import { buildInventory } from './inventory.mjs'
+import { buildInventory, verificationSpaces } from './inventory.mjs'
 import { artifacts, base, localMedia, redirects, verifyLinks } from './output.mjs'
 import { sha256 } from './contract.mjs'
 import { operationPayload } from './payload.mjs'
 
 const space = process.env.DOCS_SPACE
-const inventories = await Promise.all(['guide', 'developers'].map(buildInventory))
+const inventories = await Promise.all(verificationSpaces(space).map(buildInventory))
 const inventory = inventories.find(item => item.space === space)
 if (!inventory) throw new Error('Set DOCS_SPACE to developers or guide')
 await verifyLinks(inventories)

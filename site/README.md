@@ -1,6 +1,6 @@
 # Documentation previews
 
-Build two static sites in the same repository without deploying the main website. Current GitBook publishing remains in place. A preview is not a release.
+This repository owns [Developers](https://developers.unigox.com) and the shared renderer. [Unigox/guide](https://github.com/Unigox/guide) owns the product guide and pins the renderer to a reviewed commit. Each builds independently of the main website. Current GitBook publishing remains in place. A preview is not a release.
 
 ## Local review
 
@@ -15,13 +15,13 @@ node scripts/smoke.mjs developers
 npm start
 ```
 
-Open [the preview](http://127.0.0.1:8787). Stop before rebuilding because the next build replaces `out/`. Use `DOCS_SPACE=guide` and `node scripts/smoke.mjs guide` for the general help site. Builds in one checkout are serialized. To host both, keep separate copies of the output and run `node server/index.mjs /path/to/developers /path/to/guide` (ports 8787/8788 by default). Serve immutable release directories, not a mutable checkout. The server binds to loopback, with noindex headers by default. Put approved releases behind TLS. Do not enable indexing during a pilot.
+Open [the preview](http://127.0.0.1:8787). Stop before rebuilding because the next build replaces `out/`. For the product guide, start in [Unigox/guide](https://github.com/Unigox/guide). Its build stages its own `site/content/guide` into a clean checkout of this engine. Guide CI also validates links to the pinned Developers reference. Builds in one checkout are serialized. To host both, keep separate copies of the output and run `node server/index.mjs /path/to/developers /path/to/guide` (ports 8787/8788 by default). Serve immutable release directories, not a mutable checkout. The server binds to loopback, with noindex headers by default. Put approved releases behind TLS. Do not enable indexing during a pilot.
 
-The preview check installs both dependency trees explicitly with scripts disabled, builds each space, tests served pages and compares the proposed release pin to the previous pin. Download either workflow artifact and extract its `out/` to a new directory to preview. Run the server from a reviewed checkout, not from an untrusted artifact. Never put tokens, hidden examples or customer information in this public repository.
+The preview check installs both dependency trees explicitly with scripts disabled, builds Developers here, tests served pages and compares the proposed release pin to the previous pin. Download the workflow artifact for the corresponding site and extract its `out/` to a new directory to preview. Run the server from a reviewed checkout, not from an untrusted artifact. Never put tokens, hidden examples or customer information in this public repository.
 
 ## Editing
 
-1. Edit a Markdown article under `content/guide` or `content/developers`. Keep its first line as the only H1. Use root-relative paths, accepted image names in `media/`, and example-only JSON. Verify guidance with the responsible owner. Never execute payment examples against production.
+1. Edit a Markdown article under `content/developers`. For the product guide use [its own repository](https://github.com/Unigox/guide). Keep its first line as the only H1. Use root-relative paths, accepted image names in `media/`, and example-only JSON. Verify guidance with the responsible owner. Never execute payment examples against production.
 2. Keep the existing slug, historic anchors in `anchors.json`, and navigation order. For new articles add `navigation.json` entries. For moves add a permanent redirect in `scripts/output.mjs`, update the inventory tests and verify old links. Do not remove history to get a green build.
 3. Open a PR and check the preview in the repository you edited. Test shared renderer changes in a Guide checkout before updating its pin. For an API change include production evidence, availability, any required partner action and a dated partner changelog. Keep unrelated product announcements separate.
 4. Editorial change requests are reviewed before merging. Require the preview checks and human review on main before enabling real CMS access.
@@ -30,7 +30,7 @@ Optional browser editor: add `DOCS_EDITOR=demo` at build time and open `/admin/`
 
 ### Reviewed article and screenshot workflow
 
-The connected editor is **draft-only**. Before enabling it, protect `main` against direct pushes, require PR review and both preview jobs, and remove any bypass for the editor account. Browser checks prevent accidental writes in the normal UI, not direct use of GitHub. Test again on a protected repository before granting real editors access.
+The connected editor is **draft-only**. Before enabling it, protect `main` against direct pushes, require PR review and the owning repository’s preview check, and remove any bypass for the editor account. Browser checks prevent accidental writes in the normal UI, not direct use of GitHub. Test again on a protected repository before granting real editors access.
 
 1. Open the article. Keep its title line, working links, existing figures and code blocks intact. Edit the text in Markdown with the preview open.
 2. To add a screenshot, use **Choose an image inside the article**. Use a new filename (letters, digits, hyphens or underscores; PNG, JPEG, GIF or WebP). Add a plain-text description. Save adds it to the end of the article. Reopen to move the resulting Markdown line. Reuse an existing path instead of uploading identical bytes under a second name. If a new file from a different PR isn't known yet, wait for the next editor build.

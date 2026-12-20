@@ -65,7 +65,12 @@ export async function verifyLinks(spaces) {
     for (const { slug, links } of pages) {
       for (const link of links) {
         const url = new URL(link, base(space) + '/' + slug)
-        if (!spaces.some(s => url.origin === base(s.space))) continue
+        if (!spaces.some(s => url.origin === base(s.space))) {
+          if (url.origin === base('guide') && (url.pathname !== '/' || url.hash)) {
+            throw new Error('Include the Guide inventory to verify ' + link + ' in ' + slug)
+          }
+          continue
+        }
         const target = targets.get(url.origin + url.pathname)
         const id = decodeURIComponent(url.hash.slice(1))
         if (!target) throw new Error('Broken link in ' + slug + ': ' + link)

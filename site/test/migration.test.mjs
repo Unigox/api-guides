@@ -1,11 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { buildInventory } from '../scripts/inventory.mjs'
+import { buildInventory, verificationSpaces } from '../scripts/inventory.mjs'
 import { referenceFor } from '../scripts/reference.mjs'
 import { renderMarkdown } from '../scripts/markdown.mjs'
 
-for (const [space, pageCount] of [['developers', 39], ['guide', 22]]) {
+test('only the Guide checkout requires product articles and checks both sites', () => {
+  assert.deepEqual(verificationSpaces('developers'), ['developers'])
+  assert.deepEqual(verificationSpaces('guide'), ['guide', 'developers'])
+  assert.throws(() => verificationSpaces('other'), /DOCS_SPACE/)
+})
+
+for (const space of verificationSpaces()) {
+  const pageCount = space === 'developers' ? 39 : 22
   test(space + ' keeps the published pages and all legacy bookmarks', async () => {
     const { pages } = await buildInventory(space)
     const legacy = JSON.parse(await readFile(new URL('../content/' + space + '/anchors.json', import.meta.url)))

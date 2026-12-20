@@ -1,12 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildInventory } from '../scripts/inventory.mjs'
+import { buildInventory, verificationSpaces } from '../scripts/inventory.mjs'
 import { artifacts, verifyLinks } from '../scripts/output.mjs'
 import { sha256 } from '../scripts/contract.mjs'
 import { operationPayload } from '../scripts/payload.mjs'
 import { localMedia } from '../scripts/output.mjs'
 
-const spaces = await Promise.all(['guide', 'developers'].map(buildInventory))
+const spaces = await Promise.all(verificationSpaces().map(buildInventory))
+
+test('a developers-only checkout never silently accepts an unchecked Guide link', async () => {
+  const developers = structuredClone(spaces.find(item => item.space === 'developers'))
+  developers.pages[0].links.push('https://guide.unigox.com/user-guides/missing')
+  await assert.rejects(verifyLinks([developers]), /Guide inventory/)
+})
 
 test('resolve all same-site and cross-site article links, assets and anchors', async () => {
   await verifyLinks(spaces)

@@ -21,7 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        space: [developers, guide]
+        # The Guide uses its own repository and a pinned version of this renderer.
+        space: [developers]
     defaults:
       run:
         working-directory: site
