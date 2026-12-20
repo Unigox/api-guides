@@ -66,7 +66,6 @@ export default async function Document(props: Props) {
         <h2 id={item.id}>{item.name}</h2><pre><code>{item.schema}</code></pre>
       </section>)}
       {endpoint && page.payload && <>
-        <p className="method"><code>{endpoint.method.toUpperCase()} {endpoint.path}</code> · {endpoint.access}</p>
         <Operation payload={page.payload} operations={[{ path: endpoint.path, method: endpoint.method }]} showTitle={false} />
       </>}
     </DocsBody>

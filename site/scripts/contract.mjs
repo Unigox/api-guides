@@ -87,6 +87,7 @@ export async function releasedContract(pin) {
   await SwaggerParser.validate(structuredClone(spec), { resolve: { external: false } })
   const json = JSON.stringify(spec, null, 2) + '\n'
   const digest = sha256(json)
+  if (!pin.artifactSha256) throw new Error('Public contract checksum missing; calculated ' + digest)
   if (digest !== pin.artifactSha256) throw new Error('Public contract checksum mismatch')
   return { spec, json, digest, commit: pin.commit }
 }
