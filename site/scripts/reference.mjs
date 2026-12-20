@@ -11,6 +11,16 @@ function summaryFor(entry) {
   return entry.operation.summary || entry.method + ' ' + entry.path
 }
 
+function inheritParameters(spec, inherited, local = []) {
+  const key = parameter => {
+    const ref = parameter.$ref?.match(/^#\/components\/parameters\/([\w.-]+)$/)
+    const resolved = ref ? spec.components?.parameters?.[ref[1]] : parameter
+    if (!resolved?.in || !resolved?.name) throw new Error('Unresolved parameter: ' + parameter.$ref)
+    return resolved.in + ':' + resolved.name
+  }
+  return [...new Map([...inherited, ...local].map(value => [key(value), value])).values()]
+}
+
 export function referenceFor(spec, navigation) {
   const groups = new Map()
   const details = []
@@ -28,7 +38,7 @@ export function referenceFor(spec, navigation) {
     const code = entry.method + ' ' + entry.path
     const text = entry.operation.description ?? ''
     const operation = { ...entry.operation }
-    if (entry.parameters) operation.parameters = [...entry.parameters, ...operation.parameters ?? []]
+    if (entry.parameters) operation.parameters = inheritParameters(spec, entry.parameters, operation.parameters)
     const markdown = '# ' + title + '\n\n' + code + '\n\n' + access + '\n\n' + text +
       '\n\n[Complete OpenAPI schema](/openapi.json)' + fence(operation)
     details.push({ slug, title, group: group.slug, markdown, text: title + '\n' + code + '\n' + text,
@@ -59,6 +69,8 @@ export function referenceFor(spec, navigation) {
         page.toc.push({ id: item.id, title: item.name, depth: 2 })
       }
     }
+    const ids = [...page.toc.map(item => item.id), ...page.aliases]
+    if (new Set(ids).size !== ids.length) throw new Error('Duplicate bookmark: ' + page.slug)
     return details.filter(entry => entry.group === page.slug)
   }
 }

@@ -26,6 +26,7 @@ export function renderMarkdown(markdown, legacy = []) {
   const tree = safeMarkdown.runSync(safeMarkdown.parse(markdown))
   const slugger = new GithubSlugger()
   const toc = []
+  const aliases = []
   const links = []
   visit(tree, 'element', node => {
     const { properties, tagName } = node
@@ -37,6 +38,7 @@ export function renderMarkdown(markdown, legacy = []) {
       if (!id || toc.some(item => item.id === id)) throw new Error('Empty or repeated heading: ' + title)
       properties.id = id
       if (legacy.includes('tab-' + id)) {
+        aliases.push('tab-' + id)
         node.children.unshift({ type: 'element', tagName: 'span', properties: { id: 'tab-' + id }, children: [] })
       }
       toc.push({ id, title, depth: Number(tagName.slice(1)) })
@@ -52,5 +54,5 @@ export function renderMarkdown(markdown, legacy = []) {
       links.push(properties.href)
     }
   })
-  return { html: safeMarkdown.stringify(tree), toc, links, text: plain(tree) }
+  return { html: safeMarkdown.stringify(tree), toc, links, aliases, text: plain(tree) }
 }
