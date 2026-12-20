@@ -24,7 +24,7 @@ Use these docs to understand the integration model, work through implementation 
 
 - [![Tutorials](/media/eea7ced451190425.png)](/tutorials/first-successful-off-ramp)
 
-  **[Tutorials](/tutorials)**
+  **[Tutorials](/tutorials/first-successful-off-ramp)**
 
   Follow practical integration walkthroughs, including the full partner playbook from setup to monitoring.
 

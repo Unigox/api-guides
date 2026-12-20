@@ -17,7 +17,7 @@ test('reject malformed JSON, unpublished methods and dummy credentials without l
     assert.throws(() => checkExamples('test', bad, ops), /unpublished/)
   }
   assert.throws(() => checkExamples('test', 'ghp\\_' + 'dummy'.repeat(10), ops), /credential/)
-  checkExamples('test', 'GET /health. GET /api/v1/partner/users/{user_uuid}', ops)
+  checkExamples('test', 'GET /health. GET /health: probe. GET /api/v1/partner/users/{user_uuid}', ops)
 })
 
 test('published examples and generated code fences are safe to display', async () => {
