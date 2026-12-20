@@ -1,0 +1,86 @@
+import { createHash } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+import { readFile } from 'node:fs/promises'
+import { isDeepStrictEqual } from 'node:util'
+import SwaggerParser from '@apidevtools/swagger-parser'
+import { parse } from 'yaml'
+
+export const sha256 = value => createHash('sha256').update(value).digest('hex')
+const methods = new Set(['get', 'put', 'post', 'patch', 'delete', 'options', 'head', 'trace'])
+
+export function operationIndex(spec) {
+  const seen = new Set()
+  const operations = []
+  for (const [path, item] of Object.entries(spec.paths)) {
+    for (const [verb, operation] of Object.entries(item)) {
+      if (!methods.has(verb)) continue
+      const id = operation.operationId
+      if (!/^[a-zA-Z][\w.-]*$/.test(id ?? '') || seen.has(id.toLowerCase())) {
+        throw new Error('Missing, invalid or duplicate operationId: ' + verb + ' ' + path)
+      }
+      seen.add(id.toLowerCase())
+      const security = operation.security ?? spec.security ?? []
+      const auth = security.length > 0 && !security.some(entry => Object.keys(entry).length === 0)
+      operations.push({ id, path, method: verb.toUpperCase(), auth, operation, parameters: item.parameters })
+    }
+  }
+  return operations
+}
+
+function routeMap(spec) {
+  const routes = new Map()
+  for (const entry of operationIndex(spec)) {
+    const key = entry.method + ' ' + entry.path.replace(/\{[^/{}]+\}/g, '{}')
+    if (routes.has(key)) throw new Error('Ambiguous route: ' + key)
+    routes.set(key, entry)
+  }
+  return routes
+}
+
+// Keep shared models and path-level params in the review even when the operation names didn't change.
+export function changeReport(previous, next) {
+  const before = routeMap(previous)
+  const after = routeMap(next)
+  const label = item => item.method + ' ' + item.path
+  const missing = (left, right) => [...left].filter(([key]) => !right.has(key)).map(([, item]) => label(item))
+  const { paths: oldPaths, ...oldShared } = previous
+  const { paths: newPaths, ...newShared } = next
+  return {
+    added: missing(after, before),
+    removed: missing(before, after),
+    changed: [...after].filter(([key, item]) => before.has(key) && !isDeepStrictEqual(before.get(key), item))
+      .map(([, item]) => label(item)),
+    sharedChanged: !isDeepStrictEqual(oldShared, newShared),
+  }
+}
+
+async function sourceBytes(commit) {
+  if (!/^[0-9a-f]{40}$/.test(commit)) throw new Error('An immutable release commit is required')
+  try {
+    return execFileSync('git', ['show', commit + ':openapi/swagger.yaml'], {
+      cwd: import.meta.dirname, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 8 * 1024 * 1024,
+    })
+  } catch {
+    // Shallow CI and Docker contexts need only the exact public artifact, never a branch tip.
+    const response = await fetch('https://raw.githubusercontent.com/Unigox/api-guides/' + commit + '/openapi/swagger.yaml',
+      { signal: AbortSignal.timeout(20000), redirect: 'error' })
+    if (!response.ok) throw new Error('Cannot fetch pinned OpenAPI: ' + response.status)
+    return Buffer.from(await response.arrayBuffer())
+  }
+}
+
+export async function releasedContract(pin) {
+  pin ??= JSON.parse(await readFile(new URL('../release.json', import.meta.url), 'utf8'))
+  const source = await sourceBytes(pin.commit)
+  if (sha256(source) !== pin.sha256) throw new Error('OpenAPI checksum mismatch')
+  const spec = parse(source.toString())
+  // The November release shipped one unnamed operation. Preserve its URL on later imports.
+  const liquidity = spec.paths['/api/v1/partner/liquidity']?.get
+  if (liquidity) liquidity.operationId ??= 'getPartnerLiquidity'
+  operationIndex(spec)
+  await SwaggerParser.validate(structuredClone(spec), { resolve: { external: false } })
+  const json = JSON.stringify(spec, null, 2) + '\n'
+  const digest = sha256(json)
+  if (pin.artifactSha256 && digest !== pin.artifactSha256) throw new Error('Public contract checksum mismatch')
+  return { spec, json, digest, commit: pin.commit }
+}
