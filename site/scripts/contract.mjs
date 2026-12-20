@@ -12,6 +12,7 @@ export function operationIndex(spec) {
   const seen = new Set()
   const operations = []
   for (const [path, item] of Object.entries(spec.paths)) {
+    const shared = Object.fromEntries(Object.entries(item).filter(([key]) => !methods.has(key)))
     for (const [verb, operation] of Object.entries(item)) {
       if (!methods.has(verb)) continue
       const id = operation.operationId
@@ -21,7 +22,7 @@ export function operationIndex(spec) {
       seen.add(id.toLowerCase())
       const security = operation.security ?? spec.security ?? []
       const auth = security.length > 0 && !security.some(entry => Object.keys(entry).length === 0)
-      operations.push({ id, path, method: verb.toUpperCase(), auth, operation, parameters: item.parameters })
+      operations.push({ id, path, method: verb.toUpperCase(), auth, operation, shared, parameters: item.parameters })
     }
   }
   return operations
@@ -69,18 +70,23 @@ async function sourceBytes(commit) {
   }
 }
 
-export async function releasedContract(pin) {
-  pin ??= JSON.parse(await readFile(new URL('../release.json', import.meta.url), 'utf8'))
-  const source = await sourceBytes(pin.commit)
-  if (sha256(source) !== pin.sha256) throw new Error('OpenAPI checksum mismatch')
+export function parseContract(source) {
   const spec = parse(source.toString())
   // The November release shipped one unnamed operation. Preserve its URL on later imports.
   const liquidity = spec.paths['/api/v1/partner/liquidity']?.get
   if (liquidity) liquidity.operationId ??= 'getPartnerLiquidity'
   operationIndex(spec)
+  return spec
+}
+
+export async function releasedContract(pin) {
+  pin ??= JSON.parse(await readFile(new URL('../release.json', import.meta.url), 'utf8'))
+  const source = await sourceBytes(pin.commit)
+  if (sha256(source) !== pin.sha256) throw new Error('OpenAPI checksum mismatch')
+  const spec = parseContract(source)
   await SwaggerParser.validate(structuredClone(spec), { resolve: { external: false } })
   const json = JSON.stringify(spec, null, 2) + '\n'
   const digest = sha256(json)
-  if (pin.artifactSha256 && digest !== pin.artifactSha256) throw new Error('Public contract checksum mismatch')
+  if (digest !== pin.artifactSha256) throw new Error('Public contract checksum mismatch')
   return { spec, json, digest, commit: pin.commit }
 }

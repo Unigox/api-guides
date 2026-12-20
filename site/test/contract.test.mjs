@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises'
 const initial = {
   commit: 'e8d2a763f5347da24df8f6c35d8b4d67749b411b',
   sha256: 'c11ca247cea2627f43eb31198241705cd2b35d09de829df1cd35beb443a02f40',
+  artifactSha256: 'b82c634751bf1f61b9d57ae999567917fc004d92fa2f01bc5254a7da2cc61d6a',
 }
 
 test('the first release matches the published operation set, not the draft on main', async () => {
@@ -25,6 +26,8 @@ test('the release pin is immutable and the artifact validates independently', as
   assert.equal(digest, release.artifactSha256)
   await assert.rejects(releasedContract({ ...release, sha256: '0'.repeat(64) }), /checksum/)
   await assert.rejects(releasedContract({ ...release, commit: 'main' }), /immutable/)
+  await assert.rejects(releasedContract({ ...release, artifactSha256: '' }), /checksum/)
+  await assert.rejects(releasedContract({ ...release, artifactSha256: '0'.repeat(64) }), /checksum/)
 })
 
 test('a placeholder rename is a compatibility change, not a removed endpoint', () => {
@@ -34,6 +37,13 @@ test('a placeholder rename is a compatibility change, not a removed endpoint', (
     } } },
   } })
   const before = example('id', ['name'])
+  assert.deepEqual(changeReport(before, structuredClone(before)).changed, [])
+  assert.deepEqual(changeReport(before, example('id', ['name', 'country'])).changed, ['POST /users/{id}'])
+  for (const override of [{ servers: [{ url: '/v2' }] }, { parameters: [{ name: 'ref', in: 'query' }] }]) {
+    const changed = structuredClone(before)
+    Object.assign(changed.paths['/users/{id}'], override)
+    assert.deepEqual(changeReport(before, changed).changed, ['POST /users/{id}'])
+  }
   const after = example('user_uuid', ['name', 'country'])
   assert.deepEqual(changeReport(before, after), {
     added: [], removed: [], changed: ['POST /users/{user_uuid}'], sharedChanged: false,
