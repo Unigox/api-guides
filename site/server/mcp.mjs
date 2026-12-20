@@ -21,7 +21,7 @@ export function documentationTools(manifest, documents) {
         .map(doc => ({ doc, score: terms.filter(term => doc.title.toLowerCase().includes(term)).length }))
         .sort((a, b) => b.score - a.score).slice(0, 8)
       return text(ranked.map(({ doc }) => {
-        const start = Math.max(0, doc.haystack.indexOf(terms[0]) - 80)
+        const start = Math.max(0, doc.markdown.toLowerCase().indexOf(terms[0]) - 80)
         return doc.title + '\n' + doc.url + '\n' + doc.markdown.slice(start, start + 320)
       }).join('\n\n') || 'No published pages found.')
     })

@@ -13,9 +13,14 @@ async function handleMcp(req, res, origin, tools) {
   if (req.headers['content-type']?.split(';')[0] !== 'application/json') return res.writeHead(415).end()
   let size = 0
   const parts = []
-  for await (const chunk of req) {
+  function rejectSize() {
+    res.writeHead(413, { Connection: 'close' }).end()
+    req.resume()
+  }
+  if (Number(req.headers['content-length']) > maxBody) return rejectSize()
+  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
     size += chunk.length
-    if (size > maxBody) return res.writeHead(413).end()
+    if (size > maxBody) return rejectSize()
     parts.push(chunk)
   }
   const headers = { 'content-type': 'application/json', accept: req.headers.accept ?? '' }
@@ -26,6 +31,11 @@ async function handleMcp(req, res, origin, tools) {
 
 export async function serve(root, { port, preview = true }) {
   const manifest = JSON.parse(await readFile(join(root, 'docs-manifest.json'), 'utf8'))
+  if (!['guide', 'developers'].includes(manifest.space) ||
+      manifest.origin !== 'https://' + manifest.space + '.unigox.com' || !manifest.redirects ||
+      Object.values(manifest.redirects).some(path => !/^\/[a-z\d/-]*$/.test(path) || path.includes('//'))) {
+    throw new Error('Invalid public documentation manifest')
+  }
   const documents = await Promise.all(manifest.routes.map(async route => {
     if (!/^[a-z0-9-]+(\/[a-z0-9-]+)*$/.test(route.slug)) throw new Error('Bad route')
     return { ...route, markdown: await readFile(join(root, route.slug + '.md'), 'utf8') }
@@ -39,7 +49,9 @@ export async function serve(root, { port, preview = true }) {
     res.setHeader('X-Frame-Options', 'DENY')
     if (preview) res.setHeader('X-Robots-Tag', 'noindex, nofollow')
     if (!req.url?.startsWith('/') || /^\/[\\/]/.test(req.url)) return res.writeHead(400).end()
-    const { pathname, search } = new URL(req.url, manifest.origin)
+    const url = URL.parse(req.url, manifest.origin)
+    if (!url || url.origin !== manifest.origin) return res.writeHead(400).end()
+    const { pathname, search } = url
     if (pathname === '/mcp' || pathname === '/~gitbook/mcp') {
       return handleMcp(req, res, manifest.origin, tools).catch(() => {
         if (!res.headersSent) res.writeHead(400)

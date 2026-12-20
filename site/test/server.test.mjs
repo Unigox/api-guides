@@ -28,6 +28,7 @@ test('site serves static content, old bookmarks redirect once and unknown pages 
   assert.match((await fetch(origin + '/intro.md')).headers.get('content-type'), /text\/markdown/)
   assert.equal((await fetch(origin + '/does-not-exist')).status, 404)
   assert.equal((await fetch(origin + '/auth')).status, 404)
+  assert.equal((await fetch(origin + '/llms.txt')).headers.get('x-robots-tag'), 'noindex, nofollow')
 })
 
 test('MCP lists only public documentation tools on both paths and can only read the published index', async t => {
@@ -50,5 +51,11 @@ test('MCP lists only public documentation tools on both paths and can only read 
   assert.match((await get('/')).content[0].text, /Partner help/)
   assert.ok((await get('/not-published')).isError)
   assert.equal((await fetch(origin + '/mcp')).status, 405)
+  assert.equal((await fetch(origin + '/mcp', { method: 'POST', body: 'not JSON' })).status, 415)
+  const tooLarge = await fetch(origin + '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: 'a'.repeat(65000) }) })
+  assert.equal(tooLarge.status, 413)
+  assert.equal(tooLarge.headers.get('connection'), 'close')
+  assert.equal((await fetch(origin)).status, 200)
   assert.equal((await fetch(origin + '/mcp', { method: 'POST', headers: { origin: 'https://other.invalid' } })).status, 403)
 })
