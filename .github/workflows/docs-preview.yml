@@ -67,7 +67,7 @@ jobs:
         if: success() || (failure() && steps.compatibility.outcome == 'failure')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: docs-${{ matrix.space }}-${{ github.sha }}
+          name: ${{ steps.compatibility.outcome == 'failure' && 'blocked-review-only' || 'docs' }}-${{ matrix.space }}-${{ github.sha }}
           path: |
             site/out/
             site/reports/
