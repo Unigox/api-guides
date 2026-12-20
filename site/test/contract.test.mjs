@@ -24,6 +24,10 @@ test('the release pin is immutable and the artifact validates independently', as
   const release = JSON.parse(await readFile(new URL('../release.json', import.meta.url)))
   const { digest } = await releasedContract()
   assert.equal(digest, release.artifactSha256)
+  if (release.commit === initial.commit) {
+    assert.equal(release.omitHeldT1Example, true)
+    assert.equal(digest, '2e7e0770bcd5ff30a4e96bdee84ff62333d9691ab2c629355f9f252ab0376fc8')
+  }
   await assert.rejects(releasedContract({ ...release, sha256: '0'.repeat(64) }), /checksum/)
   await assert.rejects(releasedContract({ ...release, commit: 'main' }), /immutable/)
   await assert.rejects(releasedContract({ ...release, artifactSha256: '' }), /checksum/)
