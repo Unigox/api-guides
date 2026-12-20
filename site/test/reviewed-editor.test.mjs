@@ -18,6 +18,7 @@ function editor() {
   startReviewedEditor({
     getBackend(name) { assert.equal(name, 'github'); return { BackendClass: GitHub } },
     registerBackend(name, type) { backend = new type() },
+    registerPreviewStyle(css, options) { assert.equal(options.raw, true); assert.match(css, /max-width: 100%/) },
     registerEventListener({ name, handler }) { assert.equal(name, 'preSave'); preSave = handler },
     init({ config }) {
       assert.notEqual(config.backend.name, 'github')

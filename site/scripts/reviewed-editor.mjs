@@ -34,6 +34,15 @@ export function startReviewedEditor(cms, config, publishedMedia) {
     }
   }
   cms.registerBackend(name, Drafts)
+  // The Decap preview is an iframe; it does not inherit the article stylesheet.
+  cms.registerPreviewStyle(`
+    body { font: 16px/1.6 Inter, -apple-system, system-ui, sans-serif; color: #132926; overflow-wrap: anywhere; margin: 1.5rem; }
+    h1 { line-height: 1.2; letter-spacing: -.035em; }
+    a { color: #126653; }
+    figure { margin-inline: 0; }
+    img { display: block; max-width: 100%; height: auto; margin: 1.5rem auto; border-radius: .65rem; }
+    pre, table { display: block; overflow-x: auto; max-width: 100%; }
+  `, { raw: true })
   // Run only on an explicit Save; incomplete fields must not break local backup.
   cms.registerEventListener({ name: 'preSave', handler({ entry }) {
     const data = entry.get('data')
