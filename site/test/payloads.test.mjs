@@ -45,7 +45,18 @@ test('release examples must conform to the declared JSON request or response sch
   assert.match(commit, /^[0-9a-f]{40}$/)
   const count = verifyPayloads(spec)
   assert.ok(count > 0, 'Expected examples for the published contract')
-  if (commit === 'e8d2a763f5347da24df8f6c35d8b4d67749b411b') assert.equal(count, 147)
+  // The source commit stays pinned when new operations ship as overlays.
+  // Preserve the original coverage floor, but validate every added payload too.
+  if (commit === 'e8d2a763f5347da24df8f6c35d8b4d67749b411b') {
+    assert.ok(count >= 147, 'Published example coverage fell below the pinned baseline')
+  }
+  const updated = structuredClone(spec)
+  const media = { schema: { type: 'integer' }, example: 10 }
+  updated.paths['/example-coverage-fixture'] = { get: { operationId: 'exampleCoverageFixture',
+    responses: { 200: { content: { 'application/json': media } } } } }
+  assert.equal(verifyPayloads(updated), count + 1)
+  media.example = 'wrong type'
+  assert.throws(() => verifyPayloads(updated), /does not match exampleCoverageFixture:200/)
   const example = { schema: { type: 'object', required: ['name'], properties: { name: { type: 'string' } } },
     example: { name: 'test' } }
   const fixture = { paths: { '/test': { post: { operationId: 'ping', requestBody: {
