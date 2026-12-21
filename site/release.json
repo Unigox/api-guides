@@ -40,7 +40,7 @@
     },
     "badRequest": "Webhook URL missing or not allowed, body unreadable, malformed or larger than 4096 bytes, or unsupported event_type or holder_type."
   },
-  "artifactSha256": "72875db2e888061b629ff86ef78aac334dad27e7631de25c7205aea75da2d115",
+  "artifactSha256": "bf3259f3ffb9eca99fd8fe7dea3367a0a5748f0b773e021f51ae7f3a2d65283d",
   "updates": {
     "descriptions": {
       "listCustomerWithdrawals": "List a customer's withdrawals, newest first. Quotes that have not been submitted are excluded. Use `limit` (default 50, maximum 100) and `offset` to page through the results. `total` counts all matching withdrawals.",
@@ -175,6 +175,404 @@
             },
             "401": {
               "description": "Missing or invalid credential",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PartnerErrorResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/v1/partner/offramp/quote": {
+        "post": {
+          "tags": [
+            "Off-Ramp"
+          ],
+          "summary": "Get off-ramp quote",
+          "description": "Get a price quote for an off-ramp operation (crypto to fiat). Returns the exchange rate,\namounts, and a quote ID that can be used to initiate the order. Quotes expire after 60 seconds.\n\nThe `user_uuid` is the public UUID returned by `POST /partner/users` (the `id` field).\n\n**Choose exactly one payout ownership mode:**\n- Self-payout: provide `payment_details_id` for an account owned by `user_uuid`.\n- Third-party payout: omit `payment_details_id` and provide `sender_id`, `recipient_id`,\n  `recipient_destination_id`, `sender_recipient_relationship`, and `purpose_of_payment`.\n\nFor a third-party payout, `sender_id` must identify the same real KYC subject as `user_uuid`.\nAt quote time Unigox validates tenant ownership, sender eligibility, destination currency/rail,\nrecipient screening, relationship, and purpose. It persists an immutable canonical recipient\nsnapshot on the quote. Updating or archiving the recipient afterwards does not mutate the quote;\nrequest a new quote to use changed details.\n\nOn `/initiate`, Unigox revalidates the quote snapshot and creates a durable compliance case.\nIn v1 there is no partner-visible review state machine: every control is enforced BEFORE the\norder exists, so a payout that fails one is rejected with an error code rather than returned\nas a held order. An order that was created was authorized (`compliance.status: authorized`,\n`risk_decision: allow`, `requires_review: false`). Operator review happens on the Unigox side\nover the same records; API-created third-party payouts use the same Compliance queue as\nportal-created payouts.\n\n**Anchor mode — provide exactly one of `crypto_amount` or `fiat_amount`:**\n\n| Field | Anchor | Guarantee |\n|---|---|---|\n| `crypto_amount` | Crypto-anchored | Exact crypto cost; fiat payout varies by the rate at settlement |\n| `fiat_amount` | Fiat-anchored | Exact fiat delivery to recipient; crypto cost may vary within a 1.20× safety bound |\n\nThe response `anchor_type` field tells you which side is guaranteed: `\"crypto\"` or `\"fiat\"`.\n\n**Fiat-anchored notes:**\n- Useful for exact-payout use cases (e.g. deliver exactly 500,000 NGN).\n- If the crypto cost we quote exceeds 1.20× the expected amount, the order moves to `failed` status\n  and the deposit is automatically refunded from escrow back to the partner wallet. Create a new quote\n  to retry.\n- `slippage_tolerance.type=amount` in fiat-anchored mode is evaluated as crypto-side delta, not fiat-side\n  (fiat is always exact by construction).\n- Integer-minor-unit currencies (NGN, UGX, TZS, KES, GHS): `fiat_amount` must be a whole number.\n\n**Fee structure:** The `fee_breakdown` object shows all fee components transparently:\n`platform_fee` (our fee in crypto), `partner_fee` (your per-order markup in crypto — declare it\nby passing `partner_fee_pct` on the quote/estimate request, where `1` means 1%), `partner_fee_pct`\n(the percentage applied), and `total_fee` (sum of both). The partner fee is computed on the same\ncrypto base as the platform fee (non-compounding) and is settled on-chain, on XAI, to your fee\nwallet on successful release. Your fee wallet is the address you set under **Fee wallet** in the\npartner dashboard, or your partner wallet if you have not set one. It can only be changed from the\ndashboard (or by Unigox), never with the API key. A change applies to orders created after it; an\norder keeps the fee wallet it was created with. The fee wallet only receives the markup: funding,\nrefunds and the balance check still use your partner wallet (for an `external_wallet` customer,\nthe customer's address). An order that does not settle is\nnever charged the markup, and the refund\nreturns the full funded amount with the markup in it. Note that the refund is not automatic once\nthe escrow has been funded: the crypto stays there until you sign for it — see\n`POST /orders/{order_id}/authorize-refund`.\n\nApply your fee on the **same side** the platform does, or your receipts won't reconcile with our\norders. `crypto_amount` in responses and webhooks stays partner-fee-exclusive, with two\nexceptions: a crypto-anchored onramp order (request declares `crypto_amount`) is sized up so the\ndelivered amount stays exact after the markup is withheld, so `crypto_amount` there includes the\nmarkup; a crypto-anchored offramp order (request declares `crypto_amount`) carves both fees out of\nthe pinned deposit, so `crypto_amount` and `platform_fee` both shrink relative to a no-markup\nrequest even though the markup itself stays out of `crypto_amount`. Every other case is unaffected\n— the markup shows only in `fee_breakdown` (and in the funding amount returned by transfer\nauthorization for offramp — `crypto_amount + fee_breakdown.partner_fee` is what you actually fund).\nFiat-anchored offramp orders have no cap on the markup — the deposit grows to cover it. Every\nother case hits a formula domain bound, not a business cap: onramp rejects `partner_fee_pct >= 100`\n(the withheld or grossed-up fee would consume the entire buyer amount, leaving nothing delivered);\ncrypto-anchored offramp rejects it when the fee would consume the entire pinned deposit.\n\n**Address requirement for EUR/AUD/GBP:** EUR, AUD, and GBP payouts require the\nuser's physical address (street, city, postal code). If the user's\nKYC does not include address data, the quote response will include a `beneficiary_requirements`\nfield indicating which fields are needed. You can update the user's KYC with\n`PATCH /partner/users/{user_uuid}/kyc` to provide the address before or after initiating the order.\nIf you initiate without address, the order will be created with status `pending_address` until\nthe address is provided.\n\n**KYC requirement:** The customer must be KYC-cleared before you can quote or transact for them.\nIf the customer is not cleared, this endpoint returns `422 KYC_NOT_CLEARED` and\n`error.details.kyc_status` carries their current partner-facing KYC status. The same check is\nre-applied as the order moves toward payout. A customer still in compliance review is reported as\n`IN_PROGRESS` — treat `IN_PROGRESS` as \"not cleared yet\" and keep polling\n`GET /api/v1/partner/users/{user_uuid}/verification-status`.\n\nFor third-party payouts, a linked Portal KYC record takes precedence. If there is no linked record, use a verified API customer under your partner account. Send that customer UUID as both `sender_id` and `user_uuid`, not an external reference. Destination checks and any required wallet declarations still apply.",
+          "operationId": "getOffRampQuote",
+          "security": [
+            {
+              "ApiKeyAuth": []
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerQuoteRequest"
+                },
+                "examples": {
+                  "crypto_anchored": {
+                    "summary": "Crypto-anchored (exact crypto cost)",
+                    "value": {
+                      "user_uuid": "550e8400-e29b-41d4-a716-446655440000",
+                      "payment_details_id": 987,
+                      "crypto_currency": "USDT",
+                      "crypto_amount": "100.00",
+                      "fiat_currency": "NGN",
+                      "provider_scope": "all",
+                      "has_fiat_settlement_notification": false,
+                      "partner_fee_pct": "1",
+                      "slippage_tolerance": {
+                        "type": "percent",
+                        "value": 1.5
+                      }
+                    }
+                  },
+                  "fiat_anchored": {
+                    "summary": "Fiat-anchored (exact fiat delivery)",
+                    "value": {
+                      "user_uuid": "550e8400-e29b-41d4-a716-446655440000",
+                      "payment_details_id": 987,
+                      "crypto_currency": "USDT",
+                      "fiat_amount": "500000",
+                      "fiat_currency": "NGN",
+                      "provider_scope": "all",
+                      "has_fiat_settlement_notification": false,
+                      "partner_fee_pct": "1",
+                      "slippage_tolerance": {
+                        "type": "percent",
+                        "value": 1.5
+                      }
+                    }
+                  },
+                  "third_party_cny": {
+                    "summary": "Third-party CNY payout to a registered recipient",
+                    "value": {
+                      "user_uuid": "550e8400-e29b-41d4-a716-446655440000",
+                      "sender_id": "550e8400-e29b-41d4-a716-446655440000",
+                      "recipient_id": "6a973b80-6f66-4fd4-a48d-b81e544790e5",
+                      "recipient_destination_id": "bbfa34e7-1dce-47d9-95bf-cbf71c9fbc0d",
+                      "sender_recipient_relationship": "supplier",
+                      "purpose_of_payment": "goods_and_services",
+                      "purpose_details": "Invoice INV-2026-0042",
+                      "crypto_currency": "USDT",
+                      "fiat_amount": "500000",
+                      "fiat_currency": "CNY",
+                      "rail": "cnaps"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Quote retrieved successfully",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/APIResponse"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "data": {
+                            "$ref": "#/components/schemas/PartnerQuoteResponse"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "examples": {
+                    "crypto_anchored": {
+                      "summary": "Crypto-anchored quote",
+                      "value": {
+                        "success": true,
+                        "data": {
+                          "quote_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                          "anchor_type": "crypto",
+                          "rate": "1530.12",
+                          "crypto_amount": "99.024390",
+                          "fiat_amount": "151519.20",
+                          "fee_breakdown": {
+                            "platform_fee": "1.463415",
+                            "platform_fee_pct": 1.5,
+                            "partner_fee": "0.975610",
+                            "partner_fee_pct": 1,
+                            "total_fee": "2.439025",
+                            "fiat_rail_fee": "0.00"
+                          },
+                          "payment_details_id": 987,
+                          "payment_method_id": 5,
+                          "payment_network_id": 12,
+                          "matching_type": "network",
+                          "network_matching_available": true,
+                          "expires_at": "2026-02-01T12:01:00Z",
+                          "delayed_settlement": false,
+                          "settlement_hours": null
+                        }
+                      }
+                    },
+                    "fiat_anchored": {
+                      "summary": "Fiat-anchored quote",
+                      "value": {
+                        "success": true,
+                        "data": {
+                          "quote_id": "b2c3d4e5-f6a7-8901-bcde-ef1234567890",
+                          "anchor_type": "fiat",
+                          "rate": "1530.12",
+                          "crypto_amount": "328.10",
+                          "fiat_amount": "500000",
+                          "fee_breakdown": {
+                            "platform_fee": "4.92",
+                            "platform_fee_pct": 1.5,
+                            "partner_fee": "3.23",
+                            "partner_fee_pct": 1,
+                            "total_fee": "8.15",
+                            "fiat_rail_fee": "0.00"
+                          },
+                          "payment_details_id": 987,
+                          "payment_method_id": 5,
+                          "payment_network_id": 12,
+                          "matching_type": "network",
+                          "network_matching_available": true,
+                          "expires_at": "2026-02-01T12:01:00Z",
+                          "delayed_settlement": false,
+                          "settlement_hours": null
+                        }
+                      }
+                    },
+                    "delayed_settlement": {
+                      "summary": "Delayed settlement (T+1) quote",
+                      "value": {
+                        "success": true,
+                        "data": {
+                          "quote_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                          "anchor_type": "fiat",
+                          "rate": "7.18",
+                          "crypto_amount": "3000.00",
+                          "fiat_amount": "21540.00",
+                          "fee_breakdown": {
+                            "platform_fee": "45.00",
+                            "platform_fee_pct": 1.5,
+                            "partner_fee": "30.00",
+                            "partner_fee_pct": 1,
+                            "total_fee": "75.00",
+                            "fiat_rail_fee": "0.00"
+                          },
+                          "payment_details_id": 987,
+                          "payment_method_id": 5,
+                          "payment_network_id": 12,
+                          "matching_type": "network",
+                          "network_matching_available": true,
+                          "expires_at": "2026-09-18T12:01:00Z",
+                          "delayed_settlement": true,
+                          "settlement_hours": 24
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad request — invalid parameters or missing required fields (`INVALID_REQUEST`).\n\nOn a self-payout, a `rail` or `route` that does not match the payment details answers `RAIL_ROUTE_MISMATCH`. A third-party payout never answers `RAIL_ROUTE_MISMATCH`: a `rail` that is not the destination's own is a `422 THIRD_PARTY_CONTEXT_INVALID`.\n\nOn a third-party payout, `INVALID_REQUEST` also covers: a missing third-party field, `payment_details_id` sent with `recipient_destination_id`, a `fiat_currency` served by no recipient payout route your orders can match (`third-party recipient payout is not available for {CURRENCY}`, checked before the destination is read; a currency only T+1 offers serve reads so until delayed settlement is enabled for you), a relationship or purpose the corridor cannot declare, and a USD payout to China, Hong Kong or Singapore (`provider_confirmation_pending`).\n\n`INVALID_PAYMENT_DETAILS` also answers a `payment_details_id` that is the payment details of a fiat account you opened for the customer, whether or not off-ramps paid through the customer's own fiat account are switched on for you; while they are, also the payment details of any other account Unigox issued to the customer. Name the customer's outside bank instead; the payout goes through their account on its own.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PartnerErrorResponse"
+                  },
+                  "examples": {
+                    "own_account_details_named": {
+                      "summary": "payment_details_id is the customer's own fiat account (own-account payouts on)",
+                      "value": {
+                        "success": false,
+                        "error": {
+                          "code": "INVALID_PAYMENT_DETAILS",
+                          "message": "payment_details_id names the customer's own issued account; name the customer's bank instead — the payout is routed through their own account automatically"
+                        }
+                      }
+                    },
+                    "rail_route_mismatch": {
+                      "summary": "Self-payout rail does not match the payment details",
+                      "value": {
+                        "success": false,
+                        "error": {
+                          "code": "RAIL_ROUTE_MISMATCH",
+                          "message": "rail does not match payment details"
+                        }
+                      }
+                    },
+                    "missing_currency": {
+                      "summary": "Missing required field",
+                      "value": {
+                        "success": false,
+                        "error": {
+                          "code": "INVALID_REQUEST",
+                          "message": "Missing required field: crypto_currency"
+                        }
+                      }
+                    },
+                    "ambiguous_amount": {
+                      "summary": "Both or neither amount fields provided",
+                      "value": {
+                        "success": false,
+                        "error": {
+                          "code": "INVALID_REQUEST",
+                          "message": "exactly one of crypto_amount or fiat_amount must be provided"
+                        }
+                      }
+                    },
+                    "sub_minor_unit": {
+                      "summary": "Fractional fiat for integer-minor-unit currency",
+                      "value": {
+                        "success": false,
+                        "error": {
+                          "code": "INVALID_REQUEST",
+                          "message": "fiat_amount must be a whole number for integer-minor-unit currencies"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized — invalid or missing API key",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PartnerErrorResponse"
+                  },
+                  "example": {
+                    "success": false,
+                    "error": {
+                      "code": "UNAUTHORIZED",
+                      "message": "Invalid or missing API key"
+                    }
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "User or payment details not found",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PartnerErrorResponse"
+                  },
+                  "example": {
+                    "success": false,
+                    "error": {
+                      "code": "INVALID_PAYMENT_DETAILS",
+                      "message": "Payment details not found or do not belong to user"
+                    }
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "`NO_OFFERS_AVAILABLE` — no offer your orders can match serves the requested pair and amount. Until delayed settlement is enabled for you, T+1 offers do not count, so an amount only a T+1 offer covers gets this answer on every retry.\n\nOn a third-party payout also: `THIRD_PARTY_RAIL_NOT_SUPPORTED` — the currency is open to recipient payouts, but not over the rail the destination settles on (a rail only T+1 offers serve reads as not open until delayed settlement is enabled for you); and `THIRD_PARTY_PAYOUT_AGENT_NOT_READY` — recipient payouts are switched off on our side, or their availability could not be determined. Both are opened on our side; do not retry in a loop.\nEUR and GBP off-ramps paid through the customer's own account (see Fiat Accounts): `FIAT_ACCOUNT_OPENING` — the customer's account is being opened (`details.fiat_account_id`, `details.fiat_account_status`); quote again once `fiat_account.updated` reports it active. `FIAT_ACCOUNT_REQUIRED` — the order cannot be paid through the customer's account (`details.reason`, `details.missing_fields`). `FIAT_ACCOUNTS_NOT_ENABLED` — customer fiat accounts are not active for your partner in this currency.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PartnerErrorResponse"
+                  },
+                  "examples": {
+                    "no_offers": {
+                      "summary": "No offer serves the pair and amount",
+                      "value": {
+                        "success": false,
+                        "error": {
+                          "code": "NO_OFFERS_AVAILABLE",
+                          "message": "No offers available for USDT/NGN"
+                        }
+                      }
+                    },
+                    "fiat_account_opening": {
+                      "summary": "The customer's EUR account is being opened",
+                      "value": {
+                        "success": false,
+                        "error": {
+                          "code": "FIAT_ACCOUNT_OPENING",
+                          "message": "EUR off-ramps are paid through the customer's own account, which is being opened; retry the quote once the fiat_account.updated webhook reports it active",
+                          "details": {
+                            "currency": "EUR",
+                            "fiat_account_id": "6b1d2c3e-0000-4000-8000-000000000007",
+                            "fiat_account_status": "pending"
+                          }
+                        }
+                      }
+                    },
+                    "rail_not_supported": {
+                      "summary": "Recipient payouts are not open on the destination's rail",
+                      "value": {
+                        "success": false,
+                        "error": {
+                          "code": "THIRD_PARTY_RAIL_NOT_SUPPORTED",
+                          "message": "third-party recipient payout is not available for CNY over wechat-wallet"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "`KYC_NOT_CLEARED` — the customer is not KYC-cleared. `error.details.kyc_status` carries the customer's current partner-facing KYC status — one of `IN_PROGRESS`, `UNDER_REVIEW`, `PENDING_DOCUMENTS`, `VERIFICATION_REJECTED`, or `NOT_INITIATED`. `UNDER_REVIEW` means a manual compliance review (up to 24h); keep the customer waiting and re-check. The message stays generic.\n\nOn a third-party payout also:\n\n`THIRD_PARTY_CONTEXT_INVALID` — the sender, recipient or destination cannot be used for this quote. The message says which: `sender_id` is not `user_uuid`; the sender, recipient or destination is not found for your partner account or is archived (`sender not found or not eligible`, `recipient not found or not eligible`, `recipient destination not found or not eligible`); the recipient is not cleared by screening; the destination route is incomplete; the `rail` you sent is not the destination's rail (`rail does not match the recipient destination`); or the destination's currency is not `fiat_currency` (`recipient destination does not support the payout corridor`, or `fiat_currency does not match the recipient destination`).\n\n`THIRD_PARTY_RELATIONSHIP_NOT_SUPPORTED` — the rail refuses that beneficiary: a Chinese wallet pays the sender themselves (`self`) or a family member (`family`) only.\n\n`THIRD_PARTY_SENDER_COUNTRY_NOT_SUPPORTED` — the rail refuses money sent from the country on the customer's verified identity. The message names the country.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PartnerErrorResponse"
+                  },
+                  "examples": {
+                    "kyc_not_cleared": {
+                      "summary": "Customer not KYC-cleared",
+                      "value": {
+                        "success": false,
+                        "error": {
+                          "code": "KYC_NOT_CLEARED",
+                          "message": "Customer is not cleared for this transaction",
+                          "details": {
+                            "kyc_status": "IN_PROGRESS"
+                          }
+                        }
+                      }
+                    },
+                    "rail_mismatch": {
+                      "summary": "The rail sent is not the destination's rail",
+                      "value": {
+                        "success": false,
+                        "error": {
+                          "code": "THIRD_PARTY_CONTEXT_INVALID",
+                          "message": "rail does not match the recipient destination"
+                        }
+                      }
+                    },
+                    "currency_mismatch": {
+                      "summary": "The destination's currency is not fiat_currency",
+                      "value": {
+                        "success": false,
+                        "error": {
+                          "code": "THIRD_PARTY_CONTEXT_INVALID",
+                          "message": "recipient destination does not support the payout corridor"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal server error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PartnerErrorResponse"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "`FIAT_ACCOUNT_CHECK_UNAVAILABLE` — the payout route of an EUR or GBP off-ramp could not be checked. Nothing was created; retry shortly.",
               "content": {
                 "application/json": {
                   "schema": {

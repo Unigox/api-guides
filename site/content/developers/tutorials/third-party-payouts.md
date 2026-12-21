@@ -195,6 +195,11 @@ Reads mask the values that identify an account or a person, and return the rest 
 
 ## 3. Request a quote
 
+<!-- partner-change:cf09a70ee2a78def6ef8 -->
+**Sender verification for third-party payouts.** A linked Portal KYC record takes precedence. If there is no linked record, the verification check now accepts a verified API customer under your own partner account. Destination checks and any required wallet declarations still apply. For the API fallback, send the customer UUID as both `sender_id` and `user_uuid`, not an external reference.
+
+[`POST /api/v1/partner/offramp/quote`](/api-reference/operations/getofframpquote)
+
 A third-party payout is routed by `recipient_destination_id`, so `payment_details_id` must be omitted. Sending both is rejected with `400 INVALID_REQUEST`.
 
 ```http
