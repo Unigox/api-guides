@@ -5,6 +5,7 @@ import { parse } from 'parse5'
 import { parse as yaml } from 'yaml'
 import assert from 'node:assert/strict'
 import { buildInventory } from './inventory.mjs'
+import { renderMarkdown } from './markdown.mjs'
 import { artifacts, base, localMedia, redirects, routesFor } from './output.mjs'
 import { sha256 } from './contract.mjs'
 import { serve } from '../server/site.mjs'
@@ -28,6 +29,17 @@ function walk(node, visit) {
   if (node.tagName) visit(node.tagName, Object.fromEntries(node.attrs.map(a => [a.name, a.value])))
   for (const child of node.childNodes ?? []) walk(child, visit)
 }
+
+// Next also serializes the whole operation inside a script. Finding a
+// description in the raw bytes does not mean a developer can read it.
+function articleText(node, inArticle = false) {
+  // Buttons add unrelated copy-to-clipboard labels inside Markdown code blocks.
+  if (['script', 'style', 'template', 'noscript', 'button'].includes(node.tagName) ||
+      node.attrs?.some(attr => attr.name === 'hidden')) return ''
+  if (node.nodeName === '#text') return inArticle ? node.value : ''
+  return (node.childNodes ?? []).map(child => articleText(child, inArticle || node.tagName === 'article')).join(' ')
+}
+const withoutWhitespace = text => text.replace(/\s+/g, '')
 
 try {
   const routes = routesFor(inventory)
@@ -63,7 +75,15 @@ try {
     verifyNovemberScope(page.markdown)
     let headings = 0
     const canonicals = [], ids = []
-    walk(parse(html), (name, attr) => {
+    const document = parse(html)
+    if (page.endpoint) {
+      const { path, method } = page.endpoint
+      const description = inventory.release.spec.paths[path][method].description
+      const expected = withoutWhitespace(renderMarkdown(description ?? '').text)
+      assert.ok(expected && withoutWhitespace(articleText(document)).includes(expected),
+        'Missing rendered operation description: ' + route.path)
+    }
+    walk(document, (name, attr) => {
       if (name === 'link' && attr.rel === 'canonical') canonicals.push(new URL(attr.href).href)
       if (name === 'h1') headings++
       if (attr.id) ids.push(attr.id)
