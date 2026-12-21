@@ -71,6 +71,11 @@ First create and KYC-verify a customer (`POST /api/v1/partner/users`, then the K
 
 ### 1. See what you can offer
 
+<!-- partner-change:e9ecc8db79496563390b -->
+**Temporary pauses on new fiat accounts.** The configuration lists paused currencies in `paused_issuance_currencies`. Treat an absent field as an empty list. A new account request in a paused currency returns `503 ISSUANCE_PAUSED`. This applies to partners issuing accounts for individuals. Check the configuration before retrying. You can still retrieve a matching pending or active account.
+
+[`POST /api/v1/partner/fiat-accounts`](/api-reference/operations/issuefiataccount) · [`GET /api/v1/partner/fiat-accounts/config`](/api-reference/operations/getfiataccountsconfig)
+
 ```http
 GET /api/v1/partner/fiat-accounts/config
 X-API-Key: <api-key>
@@ -110,7 +115,7 @@ The customer carries one more object:
 }
 ```
 
-`ready: true` means the next step will be accepted. Anything under `missing_fields` is a field the bank needs and the KYC record does not have, named the way `PATCH /api/v1/partner/users/{user_uuid}/kyc` takes it: `address`, `city`, `postal_code`, `dob`, `id_number`, `id_type`. Fill them there and the customer is ready.
+`ready: true` means the customer has supplied the required details. Check that the currency is open for new accounts, too. Anything under `missing_fields` is a field the bank needs and the KYC record does not have, named the way `PATCH /api/v1/partner/users/{user_uuid}/kyc` takes it: `address`, `city`, `postal_code`, `dob`, `id_number`, `id_type`. Fill them there and the customer is ready.
 
 You can skip this check and read the same list off the refusal in step 3.
 
@@ -466,6 +471,7 @@ A third party is still paid through a Recipient, never through this account.
 | `ISSUANCE_NOT_READY`         | 422    | Verified, but the bank needs the fields in `error.details.missing_fields`.                    |
 | `CURRENCY_NOT_PRICED`        | 422    | No pricing is configured for this currency yet.                                               |
 | `BANKING_ERROR`              | 502    | The bank refused or failed the request.                                                       |
+| `ISSUANCE_PAUSED`            | 503    | Check `paused_issuance_currencies`. Retry only after the pause ends. |
 | `BANKING_UNAVAILABLE`        | 503    | The bank could not be reached. Nothing was done.                                              |
 
 Both banking failures are safe to retry: issuance is idempotent per (customer, currency, jurisdiction), so a retry either finishes the account or returns the one that was already opened.

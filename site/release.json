@@ -40,7 +40,7 @@
     },
     "badRequest": "Webhook URL missing or not allowed, body unreadable, malformed or larger than 4096 bytes, or unsupported event_type or holder_type."
   },
-  "artifactSha256": "2dbc1b9c79d74eb4459367e4cf793dac59b96a1a1711822fc7661abe8d832e6e",
+  "artifactSha256": "72875db2e888061b629ff86ef78aac334dad27e7631de25c7205aea75da2d115",
   "updates": {
     "descriptions": {
       "listCustomerWithdrawals": "List a customer's withdrawals, newest first. Quotes that have not been submitted are excluded. Use `limit` (default 50, maximum 100) and `offset` to page through the results. `total` counts all matching withdrawals.",
@@ -50,6 +50,217 @@
       "getBusinessFiatAccount": "Retrieve one fiat account for a business customer. Use the account ID from that customer's list of fiat accounts.",
       "getBusinessFiatAccountPayments": "List incoming and outgoing bank transfers for this business customer's fiat account. Start at `page=1` and request the next page while `has_more` is true.",
       "getOperatingAccountPayments": "List incoming and outgoing bank transfers across the bank accounts in your operating account. Start at `page=1` and request the next page while `has_more` is true."
+    },
+    "paths": {
+      "/api/v1/partner/fiat-accounts": {
+        "post": {
+          "tags": [
+            "Fiat Accounts"
+          ],
+          "summary": "Issue a fiat account",
+          "operationId": "issueFiatAccount",
+          "description": "Opens a fiat account for one of your customers. The customer must be KYC-verified by\nUnigox; everything the bank needs about them comes from that verification, so there is no\nidentity to submit here.\n\nThe account is opened asynchronously. It answers `201` with `status: \"pending\"` and no\npay-in details; watch for `fiat_account.updated` — or poll the account — until it reads\n`active`, and only then tell the customer where to transfer.\n\n**Idempotent per (user_uuid, currency, issuer_country).** A repeat answers `201` with the\nsame account and `created: false`.\n\nWhen the bank needs a field the KYC record does not have, this answers `422\nISSUANCE_NOT_READY` and names those fields in `error.details.missing_fields`. They are KYC\nfield names: fill them with `PATCH /api/v1/partner/users/{user_uuid}/kyc` and post again.\n",
+          "security": [
+            {
+              "ApiKeyAuth": []
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiatAccountCreateRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "201": {
+              "description": "Opened, or the existing account for this (customer, currency, jurisdiction). `created`\ndistinguishes the two.\n",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/FiatAccountResponse"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "`UNSUPPORTED_CURRENCY`, `UNSUPPORTED_ISSUER_COUNTRY` or `POSTAL_CODE_REQUIRED`.\n",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PartnerErrorResponse"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Not entitled (`PRODUCT_NOT_ACTIVATED`, `ISSUANCE_NOT_GRANTED`)",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PartnerErrorResponse"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "No such customer, or not yours (`CUSTOMER_NOT_FOUND`)",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PartnerErrorResponse"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "The same account is already being opened (`PROVISIONING_IN_PROGRESS`)",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PartnerErrorResponse"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "The customer is not verified (`KYC_NOT_CLEARED`), the bank needs fields the KYC record\ndoes not have (`ISSUANCE_NOT_READY`, with `error.details.missing_fields`), or the\ncurrency has no pricing (`CURRENCY_NOT_PRICED`).\n",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PartnerErrorResponse"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "`ISSUANCE_PAUSED`: new accounts in this currency are temporarily unavailable. Check the configuration before retrying. `BANKING_UNAVAILABLE`: the bank could not be reached. Retry later.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PartnerErrorResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/v1/partner/fiat-accounts/config": {
+        "get": {
+          "tags": [
+            "Fiat Accounts"
+          ],
+          "summary": "What fiat accounts you can offer",
+          "operationId": "getFiatAccountsConfig",
+          "description": "Whether you may issue fiat accounts right now, which currencies an account may be\ndenominated in, and which jurisdictions each currency can be issued from. The one fiat\naccount route that names no customer.\n\nEntitlement is never an error here: when the product is not active it answers `200` with\n`enabled: false` and a `disabled_reason`. `issues_accounts: false` with `enabled: true`\nmeans you may read accounts but not open them.\n\nCheck `paused_issuance_currencies` before offering a new account. A pause does not remove existing accounts.",
+          "security": [
+            {
+              "ApiKeyAuth": []
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Current configuration",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/FiatAccountConfigResponse"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Missing or invalid credential",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PartnerErrorResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "FiatAccountConfigResponse": {
+        "type": "object",
+        "required": [
+          "success",
+          "data"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean",
+                "description": "Whether you may use fiat accounts at all.",
+                "example": true
+              },
+              "issues_accounts": {
+                "type": "boolean",
+                "description": "Whether you may OPEN accounts, as opposed to only reading the ones you have.\n",
+                "example": true
+              },
+              "disabled_reason": {
+                "type": "string",
+                "description": "Why the product is unavailable. Present only when `enabled` is false.",
+                "example": "PRODUCT_NOT_ACTIVATED"
+              },
+              "currencies": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "ISO 4217 currencies an account may be denominated in.",
+                "example": [
+                  "EUR",
+                  "GBP"
+                ]
+              },
+              "issuers": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "description": "Currency to issuing jurisdictions (ISO 3166-1 alpha-2), default first.",
+                "example": {
+                  "EUR": [
+                    "NL",
+                    "MT"
+                  ],
+                  "GBP": [
+                    "GB"
+                  ]
+                }
+              },
+              "paused_issuance_currencies": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "example": [
+                  "EUR"
+                ],
+                "description": "Currencies temporarily closed to new accounts. Omitted when none of the available currencies is paused."
+              }
+            }
+          }
+        }
+      }
     }
   },
   "responses": {

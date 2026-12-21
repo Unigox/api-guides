@@ -2,6 +2,13 @@
 
 Notable changes to the Unigox partner API, newest first.
 
+## 2026-12-08
+
+<!-- partner-change:e9ecc8db79496563390b -->
+**Temporary pauses on new fiat accounts.** The configuration lists paused currencies in `paused_issuance_currencies`. Treat an absent field as an empty list. A new account request in a paused currency returns `503 ISSUANCE_PAUSED`. This applies to partners issuing accounts for individuals. Check the configuration before retrying. You can still retrieve a matching pending or active account.
+
+[`POST /api/v1/partner/fiat-accounts`](/api-reference/operations/issuefiataccount) · [`GET /api/v1/partner/fiat-accounts/config`](/api-reference/operations/getfiataccountsconfig) · [Guide](/tutorials/fiat-accounts)
+
 ## 2026-11-06
 
 **Operating-account conversion and withdrawal through the Partner API.** Adds fiat-to-crypto conversion, withdrawal to the single partner owner's own UNIGOX wallet, and durable submission receipts. Both money calls require an `Idempotency-Key`; an uncertain debit blocks another submission until reconciled. No change to automatic collection settings or destination-wallet withdrawals. See [Converting and withdrawing your operating balance](/tutorials/fiat-accounts#converting-and-withdrawing-your-operating-balance).

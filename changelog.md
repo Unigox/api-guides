@@ -21,6 +21,13 @@ Notable changes to the Unigox partner API, newest first.
 - The API reference is now "API reference: crypto processing" (`api-reference/payment-addresses` on the developer site, formerly `api-reference/bridge-payments`). It adds the payment views of history and the link check.
 - Crypto processing is in early access: Unigox turns it on for your business. Until your business is verified, you can create orders, payment links, invoices and deposit addresses while it has received less than 1,000 USD in total. Once it has, new orders are refused with `403 merchant_unverified_limit` and you cannot create links, invoices or deposit addresses until it is verified; payments to the ones you already created still arrive. Payment notifications stay off: your server reads each order with your API key, and checks a payment link's payments from their public status, with no key. How payments are credited does not change.
 
+## 2026-12-08
+
+<!-- partner-change:e9ecc8db79496563390b -->
+**Temporary pauses on new fiat accounts.** The configuration lists paused currencies in `paused_issuance_currencies`. Treat an absent field as an empty list. A new account request in a paused currency returns `503 ISSUANCE_PAUSED`. This applies to partners issuing accounts for individuals. Check the configuration before retrying. You can still retrieve a matching pending or active account.
+
+[`POST /api/v1/partner/fiat-accounts`](https://developers.unigox.com/api-reference/operations/issuefiataccount) · [`GET /api/v1/partner/fiat-accounts/config`](https://developers.unigox.com/api-reference/operations/getfiataccountsconfig) · [Guide](https://developers.unigox.com/tutorials/fiat-accounts)
+
 ## 2026-11-06
 
 **Operating-account conversion and withdrawal through the Partner API.** Adds
