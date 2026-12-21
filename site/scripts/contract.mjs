@@ -92,6 +92,14 @@ export function parseContract(source) {
 // The base revision is immutable. Carry forward only the public operations and
 // schemas that actually shipped; the working spec can contain unrelated drafts.
 export function applyReleaseUpdates(spec, updates) {
+  const validateReferences = node => {
+    if (!node || typeof node !== 'object') return
+    if (Object.hasOwn(node, '$ref') && !/^#\/components\/[\w-]+\/[\w.-]+$/.test(node.$ref)) {
+      throw new Error('Release references must point to a bundled component')
+    }
+    for (const child of Object.values(node)) validateReferences(child)
+  }
+  validateReferences(updates)
   const entries = value => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Expected release map')
     return Object.entries(value)
@@ -131,6 +139,7 @@ export async function releasedContract(pin) {
   const source = await sourceBytes(pin.commit)
   if (sha256(source) !== pin.sha256) throw new Error('OpenAPI checksum mismatch')
   const spec = parseContract(source)
+  if (pin.updates) applyReleaseUpdates(spec, pin.updates)
   // The November 6 artifact contains an example directing partners to an unpublished operation.
   // Drop only that example, never the 409 response, its schema or the documented status rules.
   if (pin.omitHeldT1Example) {
@@ -162,11 +171,10 @@ export async function releasedContract(pin) {
       for (const [name, value] of Object.entries(patch.values ?? {})) media.examples[name].value = value
     }
   }
-  if (pin.updates) applyReleaseUpdates(spec, pin.updates)
   await SwaggerParser.validate(structuredClone(spec), { resolve: { external: false } })
   const json = JSON.stringify(spec, null, 2) + '\n'
   const digest = sha256(json)
   if (!pin.artifactSha256) throw new Error('Public contract checksum missing; calculated ' + digest)
   if (digest !== pin.artifactSha256) throw new Error('Public contract checksum mismatch')
-  return { spec, json, digest, commit: pin.commit }
+  return { spec, json, digest, commit: pin.commit, releasedPaths: pin.updates?.paths }
 }

@@ -7143,7 +7143,7 @@ paths:
         - Business Customers
       summary: The current onboarding link
       operationId: getBusinessCustomerOnboardingLink
-      description: "Retrieve the current onboarding URL and its expiry time for this business customer. To replace the link and send a new invitation, use the resend invitation endpoint."
+      description: "Retrieve the current onboarding URL and its expiry time for this business customer. To replace the link, use the resend invitation endpoint. The representative receives an email if an address is on file."
       security:
         - ApiKeyAuth: []
       parameters:

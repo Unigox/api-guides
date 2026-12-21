@@ -22,13 +22,16 @@ test('the first release matches the published operation set, not the draft on ma
 
 test('the release pin is immutable and the artifact validates independently', async () => {
   const release = JSON.parse(await readFile(new URL('../release.json', import.meta.url)))
-  const { digest } = await releasedContract()
+  const { digest, spec } = await releasedContract()
   assert.equal(digest, release.artifactSha256)
   if (release.commit === initial.commit) {
     assert.equal(release.omitHeldT1Example, true)
     const base = await releasedContract({ ...release, updates: undefined,
       artifactSha256: '785e31e8c8c44a7334650f46a86a3e1ef1ee94f07b379732b3086494e3a0dbdf' })
-    const replies = base.spec.paths['/api/v1/partner/webhooks/test'].post.responses[400].content['application/json']
+    assert.equal(base.digest, '785e31e8c8c44a7334650f46a86a3e1ef1ee94f07b379732b3086494e3a0dbdf')
+    const replies = spec.paths['/api/v1/partner/webhooks/test'].post.responses[400].content['application/json']
+    assert.equal(spec.paths['/api/v1/partner/orders/{order_id}/confirm-fiat-received'].post.responses[409]
+      .content['application/json'].examples.t1_order, undefined)
     assert.deepEqual(replies.examples.url_not_set.value, { success: false, error: 'WEBHOOK_URL_NOT_SET' })
     assert.equal(replies.schema.properties.error.type, 'string')
   }
@@ -60,6 +63,8 @@ test('apply a released operation and schema without copying other work in progre
   for (const invalid of [{ descriptions: { missing: 'Unknown' } }, { paths: { '/status': { get: updated } } },
     { paths: { '/status': { get: null } } }, { paths: { '/status': { parameters: [] } } },
     { paths: { '/status': { post: read } } }, { paths: { '/incomplete': { post: { operationId: 'short' } } } },
+    { schemas: { Report: { $ref: './draft.yaml' } } }, { paths: { '/status': {
+      post: { ...updated, responses: { 200: { $ref: 'https://example.test/other' } } } } } },
     { servers: [] }, { schemas: JSON.parse('{"__proto__":{}}') }]) {
     assert.throws(() => applyReleaseUpdates(source(), invalid))
   }
