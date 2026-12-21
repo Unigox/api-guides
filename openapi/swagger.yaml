@@ -1771,6 +1771,7 @@ paths:
         - User Management
       summary: List the customer's withdrawals
       operationId: listCustomerWithdrawals
+      description: "List a customer's withdrawals, newest first. Quotes that have not been submitted are excluded. Use `limit` (default 50, maximum 100) and `offset` to page through the results. `total` counts all matching withdrawals."
       security:
         - ApiKeyAuth: []
       parameters:
@@ -1831,6 +1832,7 @@ paths:
         - User Management
       summary: Withdrawal by ID
       operationId: getCustomerWithdrawal
+      description: "Check the status of a withdrawal using the customer ID and the withdrawal ID returned when you submitted it."
       security:
         - ApiKeyAuth: []
       parameters:
@@ -4335,6 +4337,7 @@ paths:
       tags: [Recipients]
       summary: Get recipient
       operationId: getPartnerRecipient
+      description: "Retrieve a recipient by ID under your partner account. To see where you can send a payout, list the recipient's destinations separately."
       security:
         - ApiKeyAuth: []
       responses:
@@ -7140,6 +7143,7 @@ paths:
         - Business Customers
       summary: The current onboarding link
       operationId: getBusinessCustomerOnboardingLink
+      description: "Retrieve the current onboarding URL and its expiry time for this business customer. To replace the link and send a new invitation, use the resend invitation endpoint."
       security:
         - ApiKeyAuth: []
       parameters:
@@ -7279,6 +7283,7 @@ paths:
         - Business Customers
       summary: One business account
       operationId: getBusinessFiatAccount
+      description: "Retrieve one fiat account for a business customer. Use the account ID from that customer's list of fiat accounts."
       security:
         - ApiKeyAuth: []
       parameters:
@@ -7334,6 +7339,7 @@ paths:
         - Business Customers
       summary: Bank transfers in and out of the account
       operationId: getBusinessFiatAccountPayments
+      description: "List incoming and outgoing bank transfers for this business customer's fiat account. Start at `page=1` and request the next page while `has_more` is true."
       security:
         - ApiKeyAuth: []
       parameters:
@@ -7759,6 +7765,7 @@ paths:
         - Business Customers
       summary: Bank transfers in and out of your operating account
       operationId: getOperatingAccountPayments
+      description: "List incoming and outgoing bank transfers across the bank accounts in your operating account. Start at `page=1` and request the next page while `has_more` is true."
       security:
         - ApiKeyAuth: []
       parameters:

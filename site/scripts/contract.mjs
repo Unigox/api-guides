@@ -89,6 +89,43 @@ export function parseContract(source) {
   return spec
 }
 
+// The base revision is immutable. Carry forward only the public operations and
+// schemas that actually shipped; the working spec can contain unrelated drafts.
+export function applyReleaseUpdates(spec, updates) {
+  const entries = value => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Expected release map')
+    return Object.entries(value)
+  }
+  for (const [part] of entries(updates)) {
+    if (!['paths', 'schemas', 'descriptions'].includes(part)) throw new Error('Unknown release field')
+  }
+  for (const [name, schema] of entries(updates.schemas ?? {})) {
+    if (!/^[a-zA-Z][a-zA-Z0-9_.-]*$/.test(name) || Object.hasOwn(Object.prototype, name)) {
+      throw new Error('Invalid public schema name')
+    }
+    spec.components.schemas[name] = schema
+  }
+  for (const [path, methodsByPath] of entries(updates.paths ?? {})) {
+    if (!/^\/[\w/{}-]+$/.test(path)) throw new Error('Invalid public path')
+    for (const [verb, operation] of entries(methodsByPath)) {
+      if (!methods.has(verb) || !operation?.summary?.trim() || !operation.description?.trim()) {
+        throw new Error('Expected a described API operation')
+      }
+      const current = spec.paths[path]?.[verb]
+      if (current && current.operationId !== operation.operationId) throw new Error('Preserve operation URLs')
+      spec.paths[path] ??= {}
+      spec.paths[path][verb] = operation
+    }
+  }
+  const byId = new Map([...routeMap(spec).values()].map(({ id, operation }) => [id, operation]))
+  for (const [id, description] of entries(updates.descriptions ?? {})) {
+    if (!byId.has(id) || byId.get(id).description?.trim() || !description.trim()) {
+      throw new Error('A fallback description must fill an existing gap')
+    }
+    byId.get(id).description = description
+  }
+}
+
 export async function releasedContract(pin) {
   pin ??= JSON.parse(await readFile(new URL('../release.json', import.meta.url), 'utf8'))
   const source = await sourceBytes(pin.commit)
@@ -125,6 +162,7 @@ export async function releasedContract(pin) {
       for (const [name, value] of Object.entries(patch.values ?? {})) media.examples[name].value = value
     }
   }
+  if (pin.updates) applyReleaseUpdates(spec, pin.updates)
   await SwaggerParser.validate(structuredClone(spec), { resolve: { external: false } })
   const json = JSON.stringify(spec, null, 2) + '\n'
   const digest = sha256(json)

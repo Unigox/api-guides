@@ -27,6 +27,10 @@ export function referenceFor(spec, navigation) {
   const labels = new Set()
   for (const entry of operationIndex(spec)) {
     const matches = navigation.filter(page => page.tags?.includes(entry.operation.tags?.[0]))
+    // A released operation should not need a navigation change just to introduce a new tag.
+    if (!matches.length && entry.operation.tags?.[0]?.trim()) {
+      matches.push(...navigation.filter(page => page.slug === 'api-reference/api-reference'))
+    }
     if (matches.length !== 1) throw new Error('Expected one public reference group: ' + entry.id)
     const group = matches[0]
     const slug = 'api-reference/operations/' + entry.id.toLowerCase()
