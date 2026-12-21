@@ -14,6 +14,10 @@ Draft on a branch; keep pending features out of the public site tree and the rel
 
 ## Publication
 
+Released operations share one Fumadocs layout. Write a short action-led summary and a description that explains when to call the method and what to do with its result. Document parameters, access, responses, errors and examples in OpenAPI. Keep the operation ID stable: it is the public URL. Use an existing tag where possible; newly released categories appear on the API Reference index until they have a dedicated section.
+
+The release pin can carry verified changes under `updates.paths` (individual HTTP methods), `updates.schemas` and `updates.descriptions`. Only these entries modify the pinned base after historical corrections. The final JSON must match `artifactSha256`. Keep draft-only changes out of this object. Failed validation leaves the last successful site in place.
+
 PRs produce previews only. On a successful `main` build, GitHub Actions publishes static files as a prerelease tagged `docs-<commit>`, separate from API versions. The host checks for the current main commit, keeps the previous version on failure, and never runs code from the archive. Check [revision.txt](https://developers.unigox.com/revision.txt) against the full commit SHA. Retry a failed build using **Actions → Self-hosted documentation** on main. If an interrupted upload leaves a draft release, inspect it and remove only the incomplete draft before retrying. Server runtime changes are a separate operator rollout.
 
 The [old GitBook workflows](.github/retired-gitbook) are inactive rollback references. For the historical publication procedure see [the pre-cutover README](https://github.com/Unigox/api-guides/blob/1a5e87ec3d07a4b4d68d2b13b7c5970aab96e203/README.md); do not use it to release the site.

@@ -5,6 +5,20 @@ import { buildInventory, verificationSpaces } from '../scripts/inventory.mjs'
 import { referenceFor } from '../scripts/reference.mjs'
 import { renderMarkdown } from '../scripts/markdown.mjs'
 
+test('a newly released category links from the reference index without making drafts visible', () => {
+  const index = { slug: 'api-reference/api-reference' }
+  const operation = { tags: ['Reports'], operationId: 'readReport', summary: 'Read report' }
+  const page = { ...renderMarkdown(''), ...index }
+  const paths = { '/reports': { get: operation } }
+  const details = referenceFor({ paths }, [index], paths)(page)
+  assert.equal(details[0].slug, 'api-reference/operations/readreport')
+  assert.ok(page.links.includes('/' + details[0].slug))
+  assert.throws(() => referenceFor({ paths }, [index]))
+  const internal = { '/reports': { get: { ...operation, tags: ['Internal'] } } }
+  assert.throws(() => referenceFor({ paths: internal }, [index], internal))
+  assert.throws(() => referenceFor({ paths: { '/reports': { get: { ...operation, tags: [] } } } }, [index]))
+})
+
 test('only the Guide checkout requires product articles and checks both sites', () => {
   assert.deepEqual(verificationSpaces('developers'), ['developers'])
   assert.deepEqual(verificationSpaces('guide'), ['guide', 'developers'])

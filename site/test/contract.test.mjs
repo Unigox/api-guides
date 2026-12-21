@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { releasedContract, operationIndex, changeReport } from '../scripts/contract.mjs'
+import { releasedContract, operationIndex, changeReport, applyReleaseUpdates } from '../scripts/contract.mjs'
 import { readFile } from 'node:fs/promises'
 
 const initial = {
@@ -26,8 +26,12 @@ test('the release pin is immutable and the artifact validates independently', as
   assert.equal(digest, release.artifactSha256)
   if (release.commit === initial.commit) {
     assert.equal(release.omitHeldT1Example, true)
-    assert.equal(digest, '785e31e8c8c44a7334650f46a86a3e1ef1ee94f07b379732b3086494e3a0dbdf')
+    const base = await releasedContract({ ...release, updates: undefined,
+      artifactSha256: '785e31e8c8c44a7334650f46a86a3e1ef1ee94f07b379732b3086494e3a0dbdf' })
+    assert.equal(base.digest, '785e31e8c8c44a7334650f46a86a3e1ef1ee94f07b379732b3086494e3a0dbdf')
     const replies = spec.paths['/api/v1/partner/webhooks/test'].post.responses[400].content['application/json']
+    assert.equal(spec.paths['/api/v1/partner/orders/{order_id}/confirm-fiat-received'].post.responses[409]
+      .content['application/json'].examples.t1_order, undefined)
     assert.deepEqual(replies.examples.url_not_set.value, { success: false, error: 'WEBHOOK_URL_NOT_SET' })
     assert.equal(replies.schema.properties.error.type, 'string')
   }
@@ -35,6 +39,35 @@ test('the release pin is immutable and the artifact validates independently', as
   await assert.rejects(releasedContract({ ...release, commit: 'main' }), /immutable/)
   await assert.rejects(releasedContract({ ...release, artifactSha256: '' }), /checksum/)
   await assert.rejects(releasedContract({ ...release, artifactSha256: '0'.repeat(64) }), /checksum/)
+})
+
+test('public operations must explain their purpose, even in machine-readable output', async () => {
+  const { spec } = await releasedContract()
+  for (const { id, operation } of operationIndex(spec)) {
+    assert.ok(operation.summary?.trim(), id)
+    assert.ok(operation.description?.trim(), id)
+  }
+})
+
+test('apply a released operation and schema without copying other work in progress', () => {
+  const read = { operationId: 'readStatus', summary: 'Read status', description: 'Read the current status.' }
+  const source = () => ({ paths: { '/status': { get: { ...read, description: '' } } }, components: { schemas: {} } })
+  const spec = source()
+  const updated = { ...read, operationId: 'readReport' }
+  const updates = { paths: { '/report': { get: updated } }, schemas: { Report: { type: 'string' } },
+    descriptions: { readStatus: 'Check the status before continuing.' } }
+  applyReleaseUpdates(spec, updates)
+  assert.deepEqual(spec.paths['/report'].get, updated)
+  assert.equal(spec.paths['/status'].get.description, updates.descriptions.readStatus)
+  assert.equal(spec.components.schemas.Report.type, 'string')
+  for (const invalid of [{ descriptions: { missing: 'Unknown' } }, { paths: { '/status': { get: updated } } },
+    { paths: { '/status': { get: null } } }, { paths: { '/status': { parameters: [] } } },
+    { paths: { '/status': { post: read } } }, { paths: { '/incomplete': { post: { operationId: 'short' } } } },
+    { schemas: { Report: { $ref: './draft.yaml' } } }, { paths: { '/status': {
+      post: { ...updated, responses: { 200: { $ref: 'https://example.test/other' } } } } } },
+    { servers: [] }, { schemas: JSON.parse('{"__proto__":{}}') }]) {
+    assert.throws(() => applyReleaseUpdates(source(), invalid))
+  }
 })
 
 test('the November migration drops only the held example, not its 409 schema or supported examples', async () => {

@@ -24,7 +24,7 @@ export async function buildInventory(space) {
   const legacy = JSON.parse(await read(root, 'anchors.json'))
   const release = space === 'developers' ? await releasedContract() : null
   if (release) verifyPayloads(release.spec)
-  const include = release ? referenceFor(release.spec, navigation) : () => []
+  const include = release ? referenceFor(release.spec, navigation, release.releasedPaths) : () => []
   const pages = []
   for (const article of navigation) {
     const { slug } = article

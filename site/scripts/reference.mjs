@@ -21,12 +21,18 @@ function inheritParameters(spec, inherited, local = []) {
   return [...new Map([...inherited, ...local].map(value => [key(value), value])).values()]
 }
 
-export function referenceFor(spec, navigation) {
+export function referenceFor(spec, navigation, releasedPaths = {}) {
   const groups = new Map()
   const details = []
   const labels = new Set()
   for (const entry of operationIndex(spec)) {
     const matches = navigation.filter(page => page.tags?.includes(entry.operation.tags?.[0]))
+    // A released operation should not need a navigation change just to introduce a new tag.
+    const tag = entry.operation.tags?.[0]?.trim()
+    if (!matches.length && tag && !/admin|internal|private|draft|sandbox|unreleased/i.test(tag) &&
+        releasedPaths[entry.path]?.[entry.method.toLowerCase()]?.operationId === entry.id) {
+      matches.push(...navigation.filter(page => page.slug === 'api-reference/api-reference'))
+    }
     if (matches.length !== 1) throw new Error('Expected one public reference group: ' + entry.id)
     const group = matches[0]
     const slug = 'api-reference/operations/' + entry.id.toLowerCase()
