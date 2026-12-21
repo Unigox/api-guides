@@ -2,11 +2,19 @@
 
 Public source for [developers.unigox.com](https://developers.unigox.com). The [user guide](https://github.com/Unigox/guide) is a separate site and repository.
 
+Contributors and coding agents: start with [AGENTS.md](AGENTS.md).
+
 ## What to edit
 
 - Articles, navigation, images, historical anchors and the **published** [changelog](site/content/developers/changelog.md): [site/content/developers](site/content/developers). Reference pages are generated.
 - Released API: [site/release.json](site/release.json) pins a reviewed source revision and digests. The [JSON](https://developers.unigox.com/openapi.json) and [YAML](https://developers.unigox.com/docs/swagger.yaml) come from that same contract. The root [working spec](openapi/swagger.yaml), [changelog](changelog.md) and source articles can include unreleased work. Editing them alone does **not** release a new API contract.
 - Verify deployed behavior, gateway routes and rollout flags first. If old docs disagree with production, fix the docs. Historical differences are reported, not enforced as compatibility requirements. Never publish account data, keys or private rollout evidence.
+
+## Partner API changes
+
+The automated publisher proposes one verified change at a time: the released contract, the affected integration guide and both changelogs. It checks the exact PR revision, tests, preview and live behavior again before merging. It confirms the hosted result separately. A maintenance edit is not a new release. Do not duplicate an automated entry or use a merge date as a launch date.
+
+For each change, explain who can use it, prerequisites, a realistic request, the result, failure handling and the next step. Check Getting Started, Authentication, relevant integration tutorials and crypto processing for affected examples. Use fictitious data, consistent terminology and the shared components. Keep the existing headings and any `partner-change` markers. Do not edit text inside `partner-operation` blocks by hand: correct the source contract. New integration behavior belongs in Developers, not the general product guide.
 
 ## Releasing documentation ahead of the code
 
