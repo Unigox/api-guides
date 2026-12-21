@@ -21,6 +21,13 @@ Notable changes to the Unigox partner API, newest first.
 - The API reference is now "API reference: crypto processing" (`api-reference/payment-addresses` on the developer site, formerly `api-reference/bridge-payments`). It adds the payment views of history and the link check.
 - Crypto processing is in early access: Unigox turns it on for your business. Until your business is verified, you can create orders, payment links, invoices and deposit addresses while it has received less than 1,000 USD in total. Once it has, new orders are refused with `403 merchant_unverified_limit` and you cannot create links, invoices or deposit addresses until it is verified; payments to the ones you already created still arrive. Payment notifications stay off: your server reads each order with your API key, and checks a payment link's payments from their public status, with no key. How payments are credited does not change.
 
+## 2026-12-18
+
+<!-- partner-change:cf09a70ee2a78def6ef8 -->
+**Sender verification for third-party payouts.** A linked Portal KYC record takes precedence. If there is no linked record, the verification check now accepts a verified API customer under your own partner account. Destination checks and any required wallet declarations still apply. For the API fallback, send the customer UUID as both `sender_id` and `user_uuid`, not an external reference.
+
+[`POST /api/v1/partner/offramp/quote`](https://developers.unigox.com/api-reference/operations/getofframpquote) · [Guide](https://developers.unigox.com/tutorials/third-party-payouts)
+
 ## 2026-12-08
 
 <!-- partner-change:e9ecc8db79496563390b -->

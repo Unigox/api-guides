@@ -2,6 +2,13 @@
 
 Notable changes to the Unigox partner API, newest first.
 
+## 2026-12-18
+
+<!-- partner-change:cf09a70ee2a78def6ef8 -->
+**Sender verification for third-party payouts.** A linked Portal KYC record takes precedence. If there is no linked record, the verification check now accepts a verified API customer under your own partner account. Destination checks and any required wallet declarations still apply. For the API fallback, send the customer UUID as both `sender_id` and `user_uuid`, not an external reference.
+
+[`POST /api/v1/partner/offramp/quote`](/api-reference/operations/getofframpquote) · [Guide](/tutorials/third-party-payouts)
+
 ## 2026-12-08
 
 <!-- partner-change:e9ecc8db79496563390b -->
