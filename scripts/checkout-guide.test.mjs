@@ -1,46 +1,47 @@
 // Run with: node --test scripts/*.test.mjs
 //
-// The crypto processing guide (formerly the Unigox Checkout guide) and its link check. Release audit r11 (dev-ux-07, dev-ux-26) found the portal's
-// "Integration guide" opening raw markdown, and the crypto payments guide linking a tutorials/crypto-checkout page that
-// nothing published. The guide is now published from this repository; these checks keep the link, the page, its
-// publishing and its release state together.
+// Check the draft source set here. The separate site build tests only released pages.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { guides, renderGuide } from "./publish-memo-guides.mjs";
 import { PAGE_NOTICE, headingSlug, leadOf, releaseProblems } from "./check-release.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const SITE = "https://developers.unigox.com/";
 
-// The guide's six pages are written here; scripts/build-checkout-one-page.mjs makes checkout-integration.md, the whole
-// guide on one page, from them.
-const CHECKOUT_PAGES = ["checkout-quickstart.md", "checkout-embed.md", "checkout-confirm.md", "checkout-links.md", "checkout-reference.md", "checkout-testing.md"];
+// Source documents can target a planned URL before it is in the public navigation.
+const checkout = new Map([
+  ["tutorials/crypto-checkout", "checkout-quickstart.md"],
+  ...["embed", "confirm", "links", "reference", "testing"].map(part =>
+    [`tutorials/crypto-checkout-${part}`, `checkout-${part}.md`]),
+]);
+const CHECKOUT_PAGES = [...checkout.values()];
+const sources = new Map([
+  ...checkout,
+  ["tutorials/crypto-payments", "crypto-payments.md"],
+  ["tutorials/fiat-accounts", "fiat-accounts.md"],
+  ["tutorials/non-custodial-customers", "non-custodial-customers.md"],
+  ["tutorials/third-party-payouts", "api-reference/third-party-payouts.md"],
+  ["tutorials/funding-your-wallet", "api-reference/funding-your-wallet.md"],
+  ["tutorials/business-customers", "api-reference/business-customers.md"],
+  ["api-reference/payment-addresses", "api-reference/payment-addresses.md"],
+]);
 
-test("every developers.unigox.com page the crypto guides link to is one this repository publishes", () => {
-  const published = new Set([...guides.map((g) => g.path), "tutorials/fiat-accounts"]); // Published by the fiat accounts workflow.
+test("developer links in the crypto guides have a source document", () => {
   // openapi/swagger.yaml too (docs review R1-docs-dev-1): it linked the reference by its former address, bridge-payments.
   for (const page of ["crypto-payments.md", "checkout-integration.md", "api-reference/payment-addresses.md", "openapi/swagger.yaml", ...CHECKOUT_PAGES]) {
     for (const [, path] of read(page).matchAll(/https:\/\/developers\.unigox\.com\/([a-z0-9/-]+)/g)) {
-      assert.ok(published.has(path), `${page} links ${SITE}${path}, which publish-memo-guides.mjs does not publish`);
+      assert.ok(sources.has(path), `${page} links ${SITE}${path}, which has no source document`);
     }
   }
   const swagger = read("openapi/swagger.yaml");
   assert.doesNotMatch(swagger, /api-reference\/bridge-payments|Bridge payment API|Bridge memo/, "the API spec names the reference by its current address and title");
   assert.match(swagger, /\(https:\/\/developers\.unigox\.com\/api-reference\/payment-addresses\)/);
-  const checkout = guides.find((g) => g.path === "tutorials/crypto-checkout");
-  assert.ok(checkout, "the checkout guide is published at tutorials/crypto-checkout");
-  assert.equal(checkout.source, "checkout-quickstart.md", "the guide's address opens on its Quickstart");
-  for (const page of CHECKOUT_PAGES) {
-    assert.ok(existsSync(new URL(`../${page}`, import.meta.url)), page);
-    assert.ok(guides.some((g) => g.source === page), `${page} is not published`);
-    assert.match(read(".github/retired-gitbook/publish-memo-guides.yml"), new RegExp(`- ${page.replace(".", "\\.")}\\n`), `the archived GitBook job covered ${page}`);
-  }
+  for (const page of sources.values()) assert.ok(existsSync(new URL(`../${page}`, import.meta.url)), page);
 });
 
 test("every link to a section of another developer page names a section that page has (docs review L61 / L96)", () => {
   // crypto-payments.md sent "Customer deposit addresses" to tutorials/crypto-checkout-server, which has no such section.
-  const sources = new Map(guides.map((g) => [g.path, g.source]));
   const anchorsOf = (text) => {
     let fenced = false;
     const found = new Set();
@@ -55,7 +56,7 @@ test("every link to a section of another developer page names a section that pag
   for (const page of ["crypto-payments.md", "checkout-integration.md", "api-reference/payment-addresses.md", "changelog.md", ...CHECKOUT_PAGES]) {
     for (const [, path, anchor] of read(page).matchAll(/https:\/\/developers\.unigox\.com\/([a-z0-9/-]+)#([^)\s]+)/g)) {
       const source = sources.get(path);
-      assert.ok(source, `${page}: ${path} is not a page publish-memo-guides.mjs publishes`);
+      assert.ok(source, `${page}: ${path} has no source document`);
       assert.ok(anchorsOf(read(source)).has(decodeURIComponent(anchor)), `${page}: ${SITE}${path}#${anchor} has no such section (in ${source})`);
       checked++;
     }
@@ -67,19 +68,16 @@ test("the six pages are the whole guide: each section once, and a bar that links
   const sections = (text) => [...text.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
   const fromPages = CHECKOUT_PAGES.flatMap((p) => sections(read(p)));
   assert.deepEqual([...fromPages].sort(), [...sections(read("checkout-integration.md"))].sort());
-  const pages = guides.filter((g) => CHECKOUT_PAGES.includes(g.source));
   for (const page of CHECKOUT_PAGES) {
     const text = read(page);
     assert.match(text, /^> \*\*Crypto processing guide:\*\* /m, `${page}: no page bar`);
-    for (const g of pages) if (g.source !== page) assert.ok(text.includes(`(${SITE}${g.path})`), `${page}: no link to ${g.path}`);
+    for (const [path, source] of checkout) if (source !== page) assert.ok(text.includes(`(${SITE}${path})`), `${page}: no link to ${path}`);
   }
 });
 
-test("the checkout guide publishes as written: only absolute links; the publisher rewrites only picture paths", () => {
-  const RAW = "https://raw.githubusercontent.com/Unigox/api-guides/abc123/assets/";
+test("checkout sources use portable links and include every referenced picture", () => {
   for (const page of ["checkout-integration.md", "crypto-payments.md", ...CHECKOUT_PAGES]) {
     const guide = read(page);
-    assert.equal(renderGuide(guide, "abc123"), guide.replace(/(src="|\]\()assets\//g, `$1${RAW}`), page);
     for (const [, file] of guide.matchAll(/(?:src="|\]\()(assets\/[^")\s]+)/g)) assert.ok(existsSync(new URL(`../${file}`, import.meta.url)), `${page}: ${file} is missing`);
     assert.doesNotMatch(guide, /\]\((?!https?:|#)[^)]*\.md/, `${page}: a repository-relative link would not resolve on the site`);
   }

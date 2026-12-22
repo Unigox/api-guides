@@ -1,22 +1,6 @@
-// Refuses to publish while the docs describe a release that is not live, or still say a live one is not.
-//
-// Why this exists: a push to main is what publishes developers.unigox.com. publish-openapi.yml and
-// publish-changelog.yml run on every push that touches the spec or the changelog, so merging docs for
-// a change whose services are not deployed yet would show partners endpoints that answer 404 and
-// behaviour production does not have. Docs written ahead of their release keep their changelog entry
-// under an "## Unreleased" heading; while one is there, both publish jobs stop here. It stops these two
-// jobs and nothing else (the raw spec URL serves main as soon as it merges), so it is a backstop for a
-// mistaken merge, not leave to merge early. Once every service in the release is live, replace the
-// heading with the release date: that push publishes both.
-//
-// THE MARKDOWN PAGES ARE NOT PUBLISHED BY EITHER JOB, and a page on main can reach the site on its own
-// (GitBook Git Sync). So a page, or a section of one, written ahead of its release opens with a
-// "> **Not available yet.**" notice, and the Unreleased entry links to it. An index entry that lists
-// such a page (a list item of a folder's README.md or of a SUMMARY.md) carries the same words, so the
-// sidebar does not offer the page as live. This check holds both ends: while an entry is Unreleased,
-// every page or section it links to must open with the notice and every index entry listing one of
-// those pages must carry it; once no entry is, no page may still carry one, so the push that dates the
-// entry also removes them.
+// The root changelog and draft pages can lead the self-hosted site. Require
+// availability notices on linked pages, sections and their index entries.
+// Run this CLI for a fully dated release; CI tests the notices even with drafts.
 //
 // Usage: node scripts/check-release.mjs [path/to/changelog.md]
 // The pages are the markdown files under the changelog's directory, except its README.md.
@@ -105,9 +89,7 @@ export function leadOf(markdown, anchor = "") {
   return lines.slice(from, next ? next.index : lines.length).join("\n");
 }
 
-// INDEX_PAGE names the pages that list other pages: a folder's README.md (the group page GitBook shows
-// in the sidebar) and a SUMMARY.md table of contents. The root README.md is never one: docsPages leaves
-// it out.
+// Folder indexes and tables of contents must flag unreleased pages too.
 const INDEX_PAGE = /(^|\/)(readme|summary)\.md$/i;
 const LIST_ITEM = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+/;
 
@@ -200,7 +182,7 @@ export async function releaseProblems(changelogPath) {
             line: 1,
             message:
               `The Unreleased entry links to ${where}, which does not open with a "> ${PAGE_NOTICE}" notice. ` +
-              "A page on main can reach the site without this job, so it must say it is not live yet.",
+              "A public source draft must say it is not live yet.",
           });
         }
       }

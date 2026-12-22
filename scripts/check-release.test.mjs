@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -239,7 +239,7 @@ test("once the entry is dated, the command fails while any page still says it is
   });
 });
 
-// Git-synced pages publish on merge, whatever the CI jobs do: the repository itself must be consistent.
+// Source drafts can precede their live release; keep their notices consistent.
 test("the repository's pages carry the notices its Unreleased entry needs, and none once it is dated", async () => {
   const problems = await releaseProblems(join(root, "changelog.md"));
   const pending = unreleasedHeadings(readFileSync(join(root, "changelog.md"), "utf8")).length;
@@ -249,28 +249,15 @@ test("the repository's pages carry the notices its Unreleased entry needs, and n
   );
 });
 
-// Preserve the guard in the archived rollback workflows too.
-test("archived publishers checked draft notices before publishing", () => {
-  const workflows = [
-    [".github/retired-gitbook/publish-openapi.yml", "gitbook openapi publish"],
-    [".github/retired-gitbook/publish-changelog.yml", "node scripts/publish-page.mjs"],
-  ];
-  for (const [file, publishCommand] of workflows) {
-    const text = readFileSync(join(root, file), "utf8");
-    const check = text.indexOf("node scripts/check-release.mjs");
-    assert.notEqual(check, -1, `${file} does not run scripts/check-release.mjs`);
-    // lastIndexOf: the publish command also appears in the header comment of publish-openapi.yml.
-    assert.ok(check < text.lastIndexOf(publishCommand), `${file} publishes before it checks`);
-  }
-});
-
-// The tests guard the docs only if a pull request cannot merge while they fail.
-test("pull requests and pushes to main run every test in scripts", () => {
-  const text = readFileSync(join(root, ".github/workflows/test.yml"), "utf8");
-  const triggers = /^on:[ \t]*\r?\n((?:[ \t]+.*\r?\n)+)/m.exec(text)?.[1] ?? "";
-  assert.match(triggers, /^[ \t]+pull_request:/m, "test.yml does not run on pull requests");
-  assert.match(triggers, /^[ \t]+push:[ \t]*\r?\n[ \t]+branches:[ \t]*\[[ \t]*main[ \t]*\]/m, "test.yml does not run on main");
-  assert.match(text, /run:[ \t]*node --test scripts\/\*\.test\.mjs[ \t]*\r?$/m, "test.yml does not run scripts/*.test.mjs");
+test("one Developer build checks source drafts before building on PRs and main", () => {
+  const text = readFileSync(join(root, ".github/workflows/docs-preview.yml"), "utf8");
+  assert.match(text, /^  pull_request:$/m);
+  assert.match(text, /push:\s+branches: \[main\]/);
+  const command = "run: node --test scripts/*.test.mjs";
+  assert.equal(text.split(command).length - 1, 1);
+  assert.match(text, /working-directory: \.\s+run: node --test scripts\/\*\.test\.mjs/);
+  assert.ok(text.indexOf(command) < text.indexOf("run: npm run build"));
+  assert.equal(existsSync(join(root, ".github/workflows/test.yml")), false);
 });
 
 test("only verified main builds publish the site, including changelog-only changes", () => {

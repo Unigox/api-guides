@@ -57,7 +57,7 @@ jobs:
         id: compatibility
         if: matrix.space == 'developers'
         env:
-          BEFORE: ${{ vars.PARTNER_DOCS_PUBLISHED_REVISION || 'gitbook' }}
+          BEFORE: ${{ vars.PARTNER_DOCS_PUBLISHED_REVISION || github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
           mkdir -p reports
