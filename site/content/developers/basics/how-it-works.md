@@ -4,6 +4,19 @@ This section explains the runtime behavior around the API, especially the parts 
 
 ## How the Unigox flow works
 
+<!-- partner-operation:bc092dfe17118993806b:49768d7b33c9fb68678fa061a12bc5c68d98824df29c28f6b8b153e34a2894b7 -->
+<!-- partner-change:1ccd1070947af79ff064 -->
+**Order details.** Optional explanation for an off-ramp whose matching ended before a trade was created. Send your partner API key with the request. Check the following fields in the updated schema: `status_reason`.
+
+[`GET /api/v1/partner/orders/{order_id}`](/api-reference/operations/getorder)
+<!-- /partner-operation:bc092dfe17118993806b -->
+
+<!-- partner-operation:aa517434ef8187f9da45:dc970d65d74558e115b5851ac7301c088c35180fb3994d882ab40531d1a5b836 -->
+**List orders.** Optional explanation for an off-ramp whose matching ended before a trade was created. Send your partner API key with the request. Check the following fields in the updated schema: `status_reason`.
+
+[`GET /api/v1/partner/orders`](/api-reference/operations/listorders)
+<!-- /partner-operation:aa517434ef8187f9da45 -->
+
 Every product on this API shares the same four broad stages:
 
 1. One-time setup

@@ -40,7 +40,7 @@
     },
     "badRequest": "Webhook URL missing or not allowed, body unreadable, malformed or larger than 4096 bytes, or unsupported event_type or holder_type."
   },
-  "artifactSha256": "a0ffaf30599c8c3d654a4ff31e0d6227db19e68695c956d18ee48438826b7287",
+  "artifactSha256": "81dd1204ef663214d0edc945a2fc01f077998e1e27453657ca45927570783334",
   "updates": {
     "descriptions": {
       "listCustomerWithdrawals": "List a customer's withdrawals, newest first. Quotes that have not been submitted are excluded. Use `limit` (default 50, maximum 100) and `offset` to page through the results. `total` counts all matching withdrawals.",
@@ -993,6 +993,344 @@
             }
           }
         }
+      },
+      "/api/v1/partner/orders/{order_id}": {
+        "get": {
+          "tags": [
+            "Orders"
+          ],
+          "summary": "Order details",
+          "description": "Get the current status, amounts, and full timeline for a specific order.\nThe `next_action` field indicates what the partner **must** do to advance the order.\n`null` means no action is required from the partner at this stage — the order is waiting\nfor the counterparty (e.g. the buyer to submit fiat payment proof).\n\nThe `allowed_actions` array lists all API actions the partner **can** perform at the current\nstatus. An action can be in `allowed_actions` even when `next_action` is absent — this means\nthe action is optional. For example, on an ordinary off-ramp order `confirm-fiat-received` is\navailable at `crypto_received` as a fast-track: if you already know the fiat has arrived (via\nyour own systems), you can confirm immediately without waiting for the buyer's payment proof\nflow to complete.\n\n**That fast-track does not exist on a delayed settlement (T+1) order.** There the crypto\nleaves escrow before the customer is paid, so at `crypto_received` `confirm-fiat-received` is\n**removed** from `allowed_actions` and the endpoint refuses the order; `[\"settlement-consent\",\n\"cancel\"]` take its place and `next_action` is `sign_settlement_consent`, then\n`submit_source_of_funds` or `await_review` — the latter meaning the order is waiting on us, for\nany required source-of-funds approval, for the licensed partner's payment check and for crypto\nrelease. Branch on `delayed_settlement` — the two orders share a status and differ in everything\nyou may do with it. See the Delayed settlement (T+1) reference.\n\n`allowed_actions` is `[]` for a **widget order** — one your customer created through the\nembedded widget under your `widgetKey`. Those orders are attributed to you, and readable\nhere, but the crypto is the end user's, so every action endpoint answers `404\nORDER_NOT_FOUND` for them. `status`, `next_action` and the timeline still describe the\norder; they describe your customer's step, not one for you to take.\n\n**A `cancelled` order can still owe you money.** An off-ramp order that stopped after its\nescrow was funded reads `cancelled` — the same as one that never funded and the same as one\nwhose refund has already been paid out. The status does not distinguish them and never will.\nWhat distinguishes them is `allowed_actions`: `[\"authorize-refund\"]` means the crypto is\nstill in the escrow and your signature is the only thing that can send it back, with\n`next_action: \"authorize_refund\"` and `action_required` naming the endpoint. Check it before\nwriting an order off. The `order.refund.required` webhook says the same thing once, if you\nwould rather not poll.\n\n**Order flow summary:**\n\n| Status | next_action | Who acts |\n|---|---|---|\n| `created` | — | Partner (or wait for vendor match) |\n| `awaiting_crypto_transfer_authorization` | `authorize_crypto_transfer` | **Partner** |\n| `crypto_transfer_authorization_pending` | — | System (on-chain confirmation) |\n| `crypto_received` | — | **Buyer** submits fiat payment proof |\n| `fiat_payment_started` | — | System reviews proof |\n| `fiat_payment_review_started` | — | System accepts/rejects proof |\n| `awaiting_fiat_received_confirmation` | `confirm_fiat_received` | **Partner** |\n| `completed` | — | — |\n\nA **delayed settlement (T+1)** order replaces the `crypto_received` row — no buyer submits\nproof, because the fiat is paid after the release, not before:\n\n| Status | next_action | Who acts |\n|---|---|---|\n| `crypto_received` | `sign_settlement_consent` | **Partner** signs the release |\n| `crypto_received` | `submit_source_of_funds` | **Partner** supplies the source-of-funds case |\n| `crypto_received` | `await_review` | **Unigox**: document review, the licensed partner's payment check, or release processing |\n| `crypto_received` | — | Held: Unigox holds the order for a check, or a payout failed and a refund is under way |\n| `settlement_in_progress` | — | Payout in flight; the fiat has not arrived |\n| `returned` | — | The bank sent the payout back; Unigox pays again or refunds the crypto |\n\nThe \"Who acts\" column describes an order **you** created. On a widget order the rows\nreading **Partner** are your customer's step, not yours — `next_action` is populated the\nsame way for both, because it describes where the order stands rather than who may move\nit. `allowed_actions` is what tells you apart: `[]` on a widget order at every status.\nActing on a `next_action` for a widget order returns `404 ORDER_NOT_FOUND`. A delayed order\nis never a widget order: the wallet must be yours for anyone on this API to sign the release.\n\n**Fiat settlement and confirmation** (ordinary orders; a delayed order never takes a fiat\nconfirmation)**:**\n\nYou can call `confirm-fiat-received` at any time after crypto is in escrow.\nYou do not need to wait for a system notification. If you know through your\nown systems that the recipient has received the fiat payment, confirm immediately.\n\nSome liquidity providers also send automatic settlement confirmations when the\nrecipient receives the fiat. When the order's `has_fiat_settlement_notification`\nis `true` (see the quote/order response), the order moves to `completed` on its own\nand you receive the `status=completed` webhook — no manual confirm needed. If you\nalready confirmed manually, the auto-confirmation is a no-op; if the auto-confirmation\narrives first, your manual confirm call is also a no-op. Both paths are safe. See the\nWebhooks page → \"Settlement notifications\" for details.\n\n**How to implement:**\n- Always implement a `confirm-fiat-received` call in your flow.\n- Listen for webhooks. If you receive `status=completed`, no further action needed.\n- If `next_action=confirm_fiat_received`, call `confirm-fiat-received` when you\n  know fiat has been received.\n- Do not wait for `next_action` if you already have confirmation from your\n  own banking or payment systems.\n- On a delayed order do not call `confirm-fiat-received`, and treat `completed` as\n  meaning the fiat actually reached the customer.\n\n**Possible statuses:** see `PartnerOrderStatus`. Off-ramp: `created`, `awaiting_liquidity_provider`, `awaiting_crypto_transfer_authorization`, `crypto_transfer_authorization_pending`, `crypto_received`, `fiat_payment_started`, `fiat_payment_review_started`, `dispute_started`, `awaiting_fiat_received_confirmation`, `completed`, `cancelled`, `failed`, `price_changed_requote_needed`, plus `settlement_in_progress` and `returned` on a delayed order. On-ramp: `awaiting_vendor_escrow_funding`, `awaiting_fiat_transfer`, `fiat_transfer_pending`, `send_out_pending`, `send_out_completed`, `send_out_failed`.\n",
+          "operationId": "getOrder",
+          "security": [
+            {
+              "ApiKeyAuth": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "order_id",
+              "in": "path",
+              "required": true,
+              "description": "Order UUID returned by the initiate endpoint",
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "example": "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Order retrieved successfully",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/APIResponse"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "data": {
+                            "allOf": [
+                              {
+                                "$ref": "#/components/schemas/PartnerOrderResponse"
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "status_reason": {
+                                    "$ref": "#/components/schemas/PartnerPayoutStatusReason"
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "example": {
+                    "success": true,
+                    "data": {
+                      "order_id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+                      "status": "awaiting_crypto_transfer_authorization",
+                      "next_action": "authorize_crypto_transfer",
+                      "allowed_actions": [
+                        "authorize-crypto-transfer",
+                        "cancel"
+                      ],
+                      "crypto_transfer_authorization_seconds_left": 1720,
+                      "amounts": {
+                        "crypto_amount": "101.50",
+                        "fiat_amount": "152880.00",
+                        "crypto_currency": "USDT",
+                        "fiat_currency": "NGN",
+                        "rate": "1530.12"
+                      },
+                      "fee_breakdown": {
+                        "platform_fee": "1.50",
+                        "platform_fee_pct": 1.5,
+                        "partner_fee": "1.00",
+                        "partner_fee_pct": 1,
+                        "total_fee": "2.50"
+                      },
+                      "timeline": [
+                        {
+                          "status": "created",
+                          "timestamp": "2026-02-01T12:00:05Z",
+                          "description": "Order created"
+                        },
+                        {
+                          "status": "awaiting_crypto_transfer_authorization",
+                          "timestamp": "2026-02-01T12:00:06Z",
+                          "description": "Awaiting crypto transfer authorization"
+                        }
+                      ],
+                      "created_at": "2026-02-01T12:00:05Z",
+                      "updated_at": "2026-02-01T12:00:06Z"
+                    }
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized — invalid or missing API key",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PartnerErrorResponse"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Order not found or does not belong to this partner",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PartnerErrorResponse"
+                  },
+                  "example": {
+                    "success": false,
+                    "error": {
+                      "code": "ORDER_NOT_FOUND",
+                      "message": "Order not found"
+                    }
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal server error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PartnerErrorResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/v1/partner/orders": {
+        "get": {
+          "tags": [
+            "Orders"
+          ],
+          "summary": "List orders",
+          "description": "Get a paginated list of orders with optional filtering by status.\nEach order includes `allowed_actions` indicating which API actions are available.\n\nThe list also contains **widget orders** — orders your customers created through the\nembedded Unigox widget under your `widgetKey`. Those are attributed to you for reporting\nand markup, but the crypto belongs to the end user, so they are **notify-only**: they\nappear here and in your webhook stream, and every action endpoint answers `404\nORDER_NOT_FOUND` for them.\n\nThe guarantee runs one way only. A widget order is always `[]`, and any action listed is\none the endpoint will accept — but `[]` does NOT mean an order is a widget order. Your own\norders are also `[]` whenever their status carries no action for you, including the\nmid-flight `crypto_transfer_authorization_pending`. Reading an empty array as \"this is a\ncustomer's order\" would misclassify your own live orders and stop you tracking them.\n\nKeep acting only on order ids your own `initiate` call returned. That rule still holds as\ndefence in depth, and it is the one that does not depend on reading a field correctly.\n\nTo read a specific widget order, the embedded widget's `onTradeStarted` and\n`onTradeCompleted` callbacks carry `orderId` — the same `order_id` used here and in your\nwebhooks. Its sibling `tradeId` is a Unigox-internal numeric id and is **not** accepted by\nthis API: `GET /partner/orders/{order_id}` validates the path segment as a UUID and answers\n`400 invalid order_id format` for it.\n",
+          "operationId": "listOrders",
+          "security": [
+            {
+              "ApiKeyAuth": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "status",
+              "in": "query",
+              "required": false,
+              "description": "Accepts exactly the values of the `PartnerOrderStatus` enum below, on-ramp and off-ramp\nalike. Anything else answers `400 INVALID_REQUEST` — including `awaiting_vendor_acceptance`,\n`awaiting_crypto_submit` and `crypto_submit_pending`, which are internal constants this API\nnever reports and the enum does not carry.\n\nTwo of the accepted values can never match a row and answer an empty `200`:\n`fiat_received_confirmed` and `crypto_release_pending` are shadowed by `completed`, which\nevery internal status behind them reports.\n\n`awaiting_liquidity_provider` and `price_changed_requote_needed` return the orders no\nliquidity provider has accepted yet that report them: an order that is still waiting\nfor acceptance, and one whose price moved past its slippage at initiation. Poll\n`awaiting_liquidity_provider` to follow a new order until it is accepted. The other\nstatuses an unaccepted order can report (`created`, `awaiting_crypto_transfer_authorization`,\n`cancelled`, `failed`) return it under their filters too.\n\nA ramp-specific status implies its trade type, so `status` and `type` need not be paired.\nPassing a `type` that contradicts the status is not an error either — it is simply a\nfilter nothing satisfies, and answers an empty page. `send_out_pending`,\n`send_out_completed` and `send_out_failed` narrow on an on-ramp order's send-out\nsub-state, which lives beside `completed` rather than in the trade status. The same fact\nruns the other way: `status=completed` can return an on-ramp row whose own `status` reads\n`send_out_pending`, `send_out_completed` or `send_out_failed`, because the trade did\ncomplete and the bridge-out is a later step — a failed one stays visible instead of\nhiding as \"completed\".\n\nOn **delayed settlement (T+1)** orders the four release-bearing filters mean:\n\n- `completed` — ordinary released orders, and delayed orders whose fiat actually reached\n  the customer. A released but unpaid delayed order is not here\n- `settlement_in_progress` — delayed, released, and not yet resolved either way. A\n  standing bank return with no new attempt approved yet belongs under `returned`\n- `returned` — the bank sent the payout back and nobody has authorized another attempt\n- `cancelled` — orders that stopped before settlement, as before, **plus** delayed orders\n  whose crypto was refunded after the release\n\nFor these four values a filter returns exactly the orders whose `status` reports that\nvalue. So do `awaiting_crypto_transfer_authorization` and\n`crypto_transfer_authorization_pending`: the two share one internal status and are told\napart by whether the funding transfer was submitted, exactly as the order reports them.\n`crypto_received` is wider on purpose: it returns every off-ramp order whose crypto is in\nescrow while the payment is unfinished, including rows that report\n`fiat_payment_started`, `fiat_payment_review_started` or `dispute_started`.\n",
+              "schema": {
+                "$ref": "#/components/schemas/PartnerOrderStatus"
+              },
+              "example": "completed"
+            },
+            {
+              "name": "type",
+              "in": "query",
+              "required": false,
+              "description": "Restrict to one ramp: `onramp` or `offramp`. Omit for both. Any other value is ignored rather than refused, so a typo widens the page instead of failing it.",
+              "schema": {
+                "type": "string",
+                "enum": [
+                  "onramp",
+                  "offramp"
+                ]
+              },
+              "example": "offramp"
+            },
+            {
+              "name": "reference_id",
+              "in": "query",
+              "required": false,
+              "description": "Return only the orders you created with this `reference_id` on initiate, newest first, at\nmost 100. Use it to find an order when the initiate response was lost. Each entry is the\nsame object `GET /partner/orders/{order_id}` returns.\n\n`reference_id` is not enforced unique, so the answer is a list. Combines with `type`,\n`page` and `limit`. Combined with `status` it answers `400 INVALID_REQUEST`. At most 255\ncharacters.\n",
+              "schema": {
+                "type": "string",
+                "maxLength": 255
+              },
+              "example": "your-order-000123"
+            },
+            {
+              "name": "page",
+              "in": "query",
+              "required": false,
+              "description": "Page number (default 1)",
+              "schema": {
+                "type": "integer",
+                "default": 1
+              },
+              "example": 1
+            },
+            {
+              "name": "limit",
+              "in": "query",
+              "required": false,
+              "description": "Results per page (default 20, max 100)",
+              "schema": {
+                "type": "integer",
+                "default": 20,
+                "maximum": 100
+              },
+              "example": 20
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Orders retrieved successfully",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/APIResponse"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "data": {
+                            "type": "object",
+                            "properties": {
+                              "orders": {
+                                "type": "array",
+                                "items": {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/components/schemas/PartnerOrderResponse"
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "status_reason": {
+                                          "$ref": "#/components/schemas/PartnerPayoutStatusReason"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              "pagination": {
+                                "type": "object",
+                                "properties": {
+                                  "page": {
+                                    "type": "integer",
+                                    "example": 1
+                                  },
+                                  "limit": {
+                                    "type": "integer",
+                                    "example": 20
+                                  },
+                                  "total_count": {
+                                    "type": "integer",
+                                    "example": 42
+                                  },
+                                  "total_pages": {
+                                    "type": "integer",
+                                    "example": 3
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "example": {
+                    "success": true,
+                    "data": {
+                      "orders": [
+                        {
+                          "order_id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+                          "status": "completed",
+                          "allowed_actions": [],
+                          "amounts": {
+                            "crypto_amount": "101.50",
+                            "fiat_amount": "152880.00",
+                            "crypto_currency": "USDT",
+                            "fiat_currency": "NGN",
+                            "rate": "1530.12"
+                          },
+                          "fee_breakdown": {
+                            "platform_fee": "1.50",
+                            "platform_fee_pct": 1.5,
+                            "partner_fee": "1.00",
+                            "partner_fee_pct": 1,
+                            "total_fee": "2.50"
+                          },
+                          "timeline": [
+                            {
+                              "status": "created",
+                              "timestamp": "2026-02-01T12:00:05Z",
+                              "description": "Order created"
+                            },
+                            {
+                              "status": "completed",
+                              "timestamp": "2026-02-01T12:30:00Z",
+                              "description": "Order completed"
+                            }
+                          ],
+                          "created_at": "2026-02-01T12:00:05Z",
+                          "updated_at": "2026-02-01T12:30:00Z"
+                        }
+                      ],
+                      "pagination": {
+                        "page": 1,
+                        "limit": 20,
+                        "total_count": 42,
+                        "total_pages": 3
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized — invalid or missing API key",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PartnerErrorResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "schemas": {
@@ -1066,6 +1404,31 @@
                 "description": "Currencies temporarily closed to new accounts. Omitted when none of the available currencies is paused."
               }
             }
+          }
+        }
+      },
+      "PartnerPayoutStatusReason": {
+        "type": "object",
+        "description": "Optional explanation for an off-ramp whose matching ended before a trade was created.",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "RECIPIENT_WALLET_VERIFICATION_FAILED",
+              "RECIPIENT_DETAILS_INVALID",
+              "MATCHING_TIMEOUT"
+            ],
+            "description": "For a wallet verification failure, check the wallet number and selected operator before retrying.\nFor invalid details, correct the recipient details before requesting a fresh quote.\nA matching timeout means the order expired while awaiting acceptance.\n",
+            "example": "RECIPIENT_WALLET_VERIFICATION_FAILED"
+          },
+          "message": {
+            "type": "string",
+            "description": "Customer-readable explanation of the cancellation.",
+            "example": "We couldn't verify the recipient's mobile money wallet."
           }
         }
       }
