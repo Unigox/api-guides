@@ -21,6 +21,13 @@ Notable changes to the Unigox partner API, newest first.
 - The API reference is now "API reference: crypto processing" (`api-reference/payment-addresses` on the developer site, formerly `api-reference/bridge-payments`). It adds the payment views of history and the link check.
 - Crypto processing is in early access: Unigox turns it on for your business. Until your business is verified, you can create orders, payment links, invoices and deposit addresses while it has received less than 1,000 USD in total. Once it has, new orders are refused with `403 merchant_unverified_limit` and you cannot create links, invoices or deposit addresses until it is verified; payments to the ones you already created still arrive. Payment notifications stay off: your server reads each order with your API key, and checks a payment link's payments from their public status, with no key. How payments are credited does not change.
 
+## 2026-12-21
+
+<!-- partner-change:ef2f76b7d31d0b87a40a -->
+**KYC document batches.** A complete KYC document batch starts one verification request. Applies to batch uploads for direct-data KYC. If the API rejects a batch, correct the request and resend the complete set of documents.
+
+[`POST /api/v1/partner/users/{user_uuid}/kyc/documents`](https://developers.unigox.com/api-reference/operations/uploadpartnerkycdocument) · [Guide](https://developers.unigox.com/tutorials/non-custodial-customers)
+
 ## 2026-12-18
 
 <!-- partner-change:cf09a70ee2a78def6ef8 -->

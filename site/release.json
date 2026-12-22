@@ -40,7 +40,7 @@
     },
     "badRequest": "Webhook URL missing or not allowed, body unreadable, malformed or larger than 4096 bytes, or unsupported event_type or holder_type."
   },
-  "artifactSha256": "bf3259f3ffb9eca99fd8fe7dea3367a0a5748f0b773e021f51ae7f3a2d65283d",
+  "artifactSha256": "f131ff37266f2040b4e157f84b97e5af7d5565e3b6397ef0a893562dc593c3b5",
   "updates": {
     "descriptions": {
       "listCustomerWithdrawals": "List a customer's withdrawals, newest first. Quotes that have not been submitted are excluded. Use `limit` (default 50, maximum 100) and `offset` to page through the results. `total` counts all matching withdrawals.",
@@ -580,6 +580,282 @@
                   }
                 }
               }
+            }
+          }
+        }
+      },
+      "/api/v1/partner/users/{user_uuid}/kyc/documents": {
+        "post": {
+          "tags": [
+            "User Management"
+          ],
+          "summary": "Upload KYC document for a partner user",
+          "description": "Upload a KYC document for a partner user. Choose one of two upload methods:\n\n---\n\n### Method 1: File Upload\nSend the document as a file attachment.\n```\nPOST /api/v1/partner/users/{user_uuid}/kyc/documents\nContent-Type: multipart/form-data\n\ndocument: <file>\ndocument_type: identity_front\n```\n\n### Method 2: Single URL Upload\nSend a URL pointing to one document image.\n```json\n{\n  \"upload_method\": \"url_link\",\n  \"document_type\": \"identity_front\",\n  \"url\": \"https://example.com/id-front.jpg\"\n}\n```\n\n### Method 3: Batch URL Upload\nUpload multiple documents in one call (up to 10).\n```json\n{\n  \"upload_method\": \"url_link\",\n  \"documents\": [\n    { \"document_type\": \"identity_front\", \"url\": \"https://example.com/id-front.jpg\" },\n    { \"document_type\": \"selfie\", \"url\": \"https://example.com/selfie.jpg\" }\n  ]\n}\n```\n\n**URL requirements:** HTTPS only, 10MB per file, JPEG/PNG/GIF/PDF.\n\n---\n\n**Supported `document_type` values** — the API accepts exactly the following (this is the\ncomplete, finite list; anything else is rejected). **Required:** a `selfie` **and** one\nidentity-document front (`identity_front` or any equivalent ID type listed below). All other\nvalues are optional (document back sides and alternative ID types).\n\n**NIN/BVN + selfie option (verify with a registry number instead of an ID image).** This is a\n**two-step flow across two endpoints** — the registry number is submitted as **text**, never\nuploaded as a file:\n\n  1. On the **submit-KYC** endpoint (`POST .../kyc-submissions`, method `direct_data`), send the\n     customer's data **plus** `id_number` (the registry number, as a string) and `id_type`\n     (e.g. `NIN`, `BVN`). No image is uploaded in this step.\n  2. On **this** documents endpoint, upload **only a `selfie`** (`document_type: selfie`) — **no\n     ID-document image**. The registry number from step 1 satisfies the identity requirement, so\n     verification starts automatically (national-registry lookup + selfie face-match against the\n     registry photo).\n\nThe three upload methods below (multipart / single URL / batch URL) are for **image files** only\n— they are not how the registry number is sent (that is the `id_number` text field in step 1).\n\n`document_type` only selects which slot (front / back / selfie) an image occupies. It is **not**\nused as a document-category and it does **not** set the country: our verification system detects\nthe actual document type from the image, and the country is taken from the customer's KYC profile\n(their identity/address country), independent of this value. The country names below are naming\nhints to help you choose — they are not enforced, so a country-specific value is never required.\n\n- Generic identity document — **general** (any country): `identity_front`, `identity_back`\n- Passport — **general** (any country): `passport`, `passport_front`\n- National ID — **general** (any country; covers e.g. Nigeria's NIN card, Kenya national ID,\n  India Aadhaar): `national_id`, `national_id_front`, `national_id_back`\n- Driver license — **general** (any country): `driver_license`, `driver_license_front`, `driver_license_back`\n- Voter ID — **general** (any country): `voter_id`, `voter_id_front`, `voter_id_back`\n- Resident card — **general** (any country): `resident_card`, `resident_card_front`, `resident_card_back`\n- ID card — **general** (any country; catch-all for local cards without their own type below,\n  e.g. Indonesia KTP, Pakistan Nadra Card): `id_card`, `id_card_front`, `id_card_back`\n- Ghana card — **Ghana** (NIA biometric national ID): `ghana_card`, `ghana_card_front`, `ghana_card_back`\n- Ghana SSNIT card — **Ghana** (social-security card): `ghana_ssnit_card`, `ghana_ssnit_card_front`, `ghana_ssnit_card_back`\n- Kenya alien card — **Kenya** (non-citizen resident ID): `kenya_alien_card`, `kenya_alien_card_front`, `kenya_alien_card_back`\n- Green book — **South Africa** (legacy green barcoded ID book): `green_book`, `green_book_front`, `green_book_back`\n- Tax ID — **general** label (primary example: India PAN card): `tax_id`, `tax_id_front`, `tax_id_back`\n- Colombia PPT — **Colombia** (Permiso por Protección Temporal): `colombia_ppt`, `colombia_ppt_front`, `colombia_ppt_back`\n- Selfie — **general** (any country): `selfie`\n\nAny front-side identity type above (e.g. `passport`, `national_id`, `tax_id`) satisfies the ID\nrequirement — not only the literal `identity_front`. **Nigeria's NIN** is submitted as\n`national_id` (with the customer's country set to Nigeria); there is no separate `nin` value.\n\n**Automatic Verification:** After an identity document + `selfie` + KYC data are present, the\nservice queues verification processing and returns immediately. The identity document can be\nany accepted ID type above, not only `identity_front` (e.g. `passport` + `selfie` triggers\nverification). A `200` response means the documents were accepted; it is not a final\nverification result. Asynchronous verification checks can move the user to\n`VERIFICATION_REJECTED` after this response.\n\nTo trigger verification explicitly, or to check exactly what is still missing, call\n`POST /api/v1/partner/users/{user_uuid}/kyc/verify` (below).\n\nObtain the eventual outcome by polling\n`GET /api/v1/partner/users/{user_uuid}/verification-status` or consuming the\n`user.kyc.updated` webhook. The upload response does not include a verification session ID\nor `kyc_status`, because asynchronous state can change immediately after acceptance.\n\nA complete KYC document batch starts one verification request. Applies to batch uploads for direct-data KYC. If the API rejects a batch, correct the request and resend the complete set of documents.",
+          "operationId": "uploadPartnerKYCDocument",
+          "security": [
+            {
+              "ApiKeyAuth": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "user_uuid",
+              "in": "path",
+              "required": true,
+              "description": "Public UUID of the user",
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "example": "550e8400-e29b-41d4-a716-446655440000"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "multipart/form-data": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "document",
+                    "document_type"
+                  ],
+                  "properties": {
+                    "document": {
+                      "type": "string",
+                      "format": "binary",
+                      "description": "Document file (JPEG, PNG, GIF, or PDF, max 10MB)"
+                    },
+                    "document_type": {
+                      "$ref": "#/components/schemas/KycDocumentType"
+                    }
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "title": "Single URL Upload",
+                      "description": "Upload one document by providing an HTTPS URL.",
+                      "type": "object",
+                      "required": [
+                        "upload_method",
+                        "document_type",
+                        "url"
+                      ],
+                      "properties": {
+                        "upload_method": {
+                          "type": "string",
+                          "enum": [
+                            "url_link"
+                          ],
+                          "example": "url_link"
+                        },
+                        "document_type": {
+                          "$ref": "#/components/schemas/KycDocumentType"
+                        },
+                        "url": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "HTTPS URL of the image. 10MB max.",
+                          "example": "https://example.com/id-front.jpg"
+                        }
+                      }
+                    },
+                    {
+                      "title": "Batch URL Upload",
+                      "description": "Upload multiple documents in one call (up to 10).",
+                      "type": "object",
+                      "required": [
+                        "upload_method",
+                        "documents"
+                      ],
+                      "properties": {
+                        "upload_method": {
+                          "type": "string",
+                          "enum": [
+                            "url_link"
+                          ],
+                          "example": "url_link"
+                        },
+                        "documents": {
+                          "type": "array",
+                          "maxItems": 10,
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "document_type",
+                              "url"
+                            ],
+                            "properties": {
+                              "document_type": {
+                                "$ref": "#/components/schemas/KycDocumentType"
+                              },
+                              "url": {
+                                "type": "string",
+                                "format": "uri",
+                                "example": "https://example.com/id-front.jpg"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "examples": {
+                  "single_url": {
+                    "summary": "Single document via URL",
+                    "value": {
+                      "upload_method": "url_link",
+                      "document_type": "identity_front",
+                      "url": "https://example.com/id-front.jpg"
+                    }
+                  },
+                  "batch_url": {
+                    "summary": "Batch upload (multiple documents)",
+                    "value": {
+                      "upload_method": "url_link",
+                      "documents": [
+                        {
+                          "document_type": "identity_front",
+                          "url": "https://example.com/id-front.jpg"
+                        },
+                        {
+                          "document_type": "selfie",
+                          "url": "https://example.com/selfie.jpg"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Documents accepted; verification starts asynchronously once all required documents are available",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "required": [
+                      "success",
+                      "data"
+                    ],
+                    "properties": {
+                      "success": {
+                        "type": "boolean",
+                        "example": true
+                      },
+                      "data": {
+                        "oneOf": [
+                          {
+                            "title": "Single document accepted",
+                            "type": "object",
+                            "required": [
+                              "document_id",
+                              "document_type",
+                              "file_name",
+                              "message"
+                            ],
+                            "properties": {
+                              "document_id": {
+                                "type": "string",
+                                "description": "Document identifier",
+                                "example": "f1d5f922-bee2-4c7e-88ef-18022958c4c2"
+                              },
+                              "document_type": {
+                                "type": "string",
+                                "example": "identity_front"
+                              },
+                              "file_name": {
+                                "type": "string",
+                                "example": "passport_photo.jpg"
+                              },
+                              "message": {
+                                "type": "string",
+                                "description": "Confirms that the document was accepted for processing.",
+                                "example": "Documents accepted"
+                              }
+                            }
+                          },
+                          {
+                            "title": "Batch documents accepted",
+                            "type": "object",
+                            "required": [
+                              "uploaded",
+                              "message"
+                            ],
+                            "properties": {
+                              "uploaded": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "document_type": {
+                                      "type": "string",
+                                      "example": "identity_front"
+                                    },
+                                    "document_id": {
+                                      "type": "string",
+                                      "example": "f1d5f922-bee2-4c7e-88ef-18022958c4c2"
+                                    },
+                                    "file_name": {
+                                      "type": "string",
+                                      "example": "id-front.jpg"
+                                    },
+                                    "status": {
+                                      "type": "string",
+                                      "enum": [
+                                        "uploaded"
+                                      ]
+                                    }
+                                  }
+                                }
+                              },
+                              "errors": {
+                                "type": "array",
+                                "description": "Per-document failures, omitted when every document succeeds.",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "document_type": {
+                                      "type": "string",
+                                      "example": "identity_back"
+                                    },
+                                    "error": {
+                                      "type": "string",
+                                      "example": "Failed to download or upload document"
+                                    }
+                                  }
+                                }
+                              },
+                              "message": {
+                                "type": "string",
+                                "example": "Documents accepted"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request - invalid file type, missing document, or user not ready for uploads"
+            },
+            "401": {
+              "description": "Unauthorized"
+            },
+            "404": {
+              "description": "User not found or no active KYC session"
+            },
+            "500": {
+              "description": "Internal Server Error"
             }
           }
         }
