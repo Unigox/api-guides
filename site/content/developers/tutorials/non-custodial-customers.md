@@ -25,6 +25,11 @@ Customers you already have are `partner_wallet` and stay that way. A customer ca
 
 ## Customers, emails and KYC
 
+<!-- partner-change:ef2f76b7d31d0b87a40a -->
+**KYC document batches.** If the API rejects a batch, correct the request and resend the complete set of documents. A complete KYC document batch starts one verification request. Applies to batch uploads for direct-data KYC.
+
+[`POST /api/v1/partner/users/{user_uuid}/kyc/documents`](/api-reference/operations/uploadpartnerkycdocument)
+
 Every customer created from 2026-10-12 has their own Unigox account, separate from a Unigox app user or another partner's customer with the same email, with its own orders and KYC status. Customers created before that date keep sharing the Unigox app account that holds their email, if there is one.
 
 Among your customers created from 2026-10-12, one email is one account: a second `user_ref` with such an email gets its own `user_uuid` but the same account (funds, orders, KYC and, for `external_wallet`, the same wallet). A new `user_ref` with the email of a customer created before that date gets a new account. An email that already belongs to your customer of the other `wallet_type` is refused with `409 WALLET_TYPE_MISMATCH`.

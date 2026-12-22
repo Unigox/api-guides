@@ -2,6 +2,13 @@
 
 Notable changes to the Unigox partner API, newest first.
 
+## 2026-12-21
+
+<!-- partner-change:ef2f76b7d31d0b87a40a -->
+**KYC document batches.** A complete KYC document batch starts one verification request. Applies to batch uploads for direct-data KYC. If the API rejects a batch, correct the request and resend the complete set of documents.
+
+[`POST /api/v1/partner/users/{user_uuid}/kyc/documents`](/api-reference/operations/uploadpartnerkycdocument) · [Guide](/tutorials/non-custodial-customers)
+
 ## 2026-12-18
 
 <!-- partner-change:cf09a70ee2a78def6ef8 -->
