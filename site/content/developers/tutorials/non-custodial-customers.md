@@ -25,6 +25,11 @@ Customers you already have are `partner_wallet` and stay that way. A customer ca
 
 ## Customers, emails and KYC
 
+<!-- partner-change:3fcdbacf512f72ec8b99 -->
+**KYC document set IDs.** Related KYC images can share a document set ID. Applies to direct-data identity-image uploads. Clients can supply an ID to group files for one attempt. Send the same document_set_id on all images in one attempt and on request retries. Use a new ID for a new attempt.
+
+[`POST /api/v1/partner/users/{user_uuid}/kyc/documents`](/api-reference/operations/uploadpartnerkycdocument) · [`POST /api/v1/partner/users/{user_uuid}/kyc/verify`](/api-reference/operations/runpartnerkycverification)
+
 <!-- partner-change:ef2f76b7d31d0b87a40a -->
 **KYC document batches.** If the API rejects a batch, correct the request and resend the complete set of documents. A complete KYC document batch starts one verification request. Applies to batch uploads for direct-data KYC.
 
