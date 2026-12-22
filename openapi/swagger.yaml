@@ -3255,13 +3255,15 @@ paths:
         completion, and your `partner_fee` is paid to your fee wallet (or your partner wallet if none is
         set) in the same release transaction.
 
-        At `awaiting_fiat_transfer` the partner must call `confirm-payment-sent` to advance the order —
-        unless the order's `fiat_funding_source` is `own_account`. Then `next_action` is
-        `deposit_to_user_account`: the customer transfers the order's fiat amount into the fiat account
-        issued to them, that transfer confirms the payment, and `confirm-payment-sent` is not used.
-        If the money is already on that account, pay the order from it with
-        `POST /api/v1/partner/orders/{order_id}/pay-from-balance` instead of a new transfer.
-        If the order type is `payment_request`, call `submit-payer-details` first before confirming.
+        At `awaiting_fiat_transfer`, read the current order before asking the customer to pay.
+
+        - For `open_payment_url`, show the current `vendor_payment_details.details.payment_url`.
+          The hosted payment is confirmed automatically. For `poll`, refresh the order and hide any old link.
+        - For `deposit_to_user_account` the customer pays into the account issued to them.
+          The transfer confirms payment automatically. If that account already holds the money,
+          call `POST /api/v1/partner/orders/{order_id}/pay-from-balance`.
+        - For a manual bank transfer, call `confirm-payment-sent` after the customer sends the payment
+          when the action is available. If `payment_request` is true, call `submit-payer-details` first.
 
         **KYC requirement:** The customer must be KYC-cleared, as described on `POST /onramp/quote`.
         If they are not, this endpoint returns `422 KYC_NOT_CLEARED` with the customer's partner-facing
@@ -6110,6 +6112,7 @@ paths:
         webhooks. Its sibling `tradeId` is a Unigox-internal numeric id and is **not** accepted by
         this API: `GET /partner/orders/{order_id}` validates the path segment as a UUID and answers
         `400 invalid order_id format` for it.
+
         For `next_action: open_payment_url`, fetch the individual order for current payment
         instructions. List responses omit payment links.
       operationId: listOrders
@@ -10712,6 +10715,7 @@ components:
               rather than assuming a cancelled order is finished with. `next_action` is
               `authorize_refund` and `action_required` names the endpoint at the same time.
 
+            Hosted checkout orders omit `confirm-payment-sent`. The payment is verified automatically.
             On-ramp orders with `fiat_funding_source: own_account` never offer `confirm-payment-sent`: the
             transfer into the customer's own account is the confirmation. At `awaiting_fiat_transfer` they
             offer `["pay-from-balance"]` instead, until the order's fiat has been collected. A `completed`
