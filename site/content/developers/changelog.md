@@ -4,6 +4,11 @@ Notable changes to the Unigox partner API, newest first.
 
 ## 2026-12-21
 
+<!-- partner-change:1ccd1070947af79ff064 -->
+**Order details.** Optional explanation for an off-ramp whose matching ended before a trade was created. Send your partner API key with the request. Check the following fields in the updated schema: `status_reason`.
+
+[`GET /api/v1/partner/orders/{order_id}`](/api-reference/operations/getorder) · [`GET /api/v1/partner/orders`](/api-reference/operations/listorders) · [Guide](/basics/how-it-works)
+
 <!-- partner-change:f33f589076e668bd4d4b -->
 **Repeat KYC document uploads.** KYC starts when the required photos arrive. Pauses between uploads do not trigger verification. Individual direct-data uploads can still omit document_set_id. Repeating a current photo returns its receipt. A replacement can complete a pending submission. Send both sides of a two-sided ID and a selfie. For a standalone correction, upload the changed photo and use the verification endpoint to confirm reuse of the other photos.
 
