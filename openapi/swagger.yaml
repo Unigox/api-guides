@@ -3255,13 +3255,15 @@ paths:
         completion, and your `partner_fee` is paid to your fee wallet (or your partner wallet if none is
         set) in the same release transaction.
 
-        At `awaiting_fiat_transfer` the partner must call `confirm-payment-sent` to advance the order —
-        unless the order's `fiat_funding_source` is `own_account`. Then `next_action` is
-        `deposit_to_user_account`: the customer transfers the order's fiat amount into the fiat account
-        issued to them, that transfer confirms the payment, and `confirm-payment-sent` is not used.
-        If the money is already on that account, pay the order from it with
-        `POST /api/v1/partner/orders/{order_id}/pay-from-balance` instead of a new transfer.
-        If the order type is `payment_request`, call `submit-payer-details` first before confirming.
+        At `awaiting_fiat_transfer`, read the current order before asking the customer to pay.
+
+        - For `open_payment_url`, show the current `vendor_payment_details.details.payment_url`.
+          The hosted payment is confirmed automatically. For `poll`, refresh the order and hide any old link.
+        - For `deposit_to_user_account` the customer pays into the account issued to them.
+          The transfer confirms payment automatically. If that account already holds the money,
+          call `POST /api/v1/partner/orders/{order_id}/pay-from-balance`.
+        - For a manual bank transfer, call `confirm-payment-sent` after the customer sends the payment
+          when the action is available. If `payment_request` is true, call `submit-payer-details` first.
 
         **KYC requirement:** The customer must be KYC-cleared, as described on `POST /onramp/quote`.
         If they are not, this endpoint returns `422 KYC_NOT_CLEARED` with the customer's partner-facing
@@ -3393,9 +3395,9 @@ paths:
         Only required when the order type is `payment_request` — regular on-ramp orders do not need this step.
 
         **Order types:**
-        - **Regular on-ramp** — the vendor sends fiat to the end-user directly. No payer details needed.
-          The partner receives vendor payment details in the `vendor_payment_details` field of `GET /orders/:id`
-          and forwards them to the end-user to initiate the transfer.
+        - **Regular on-ramp** — the customer pays using the current instructions from
+          `GET /api/v1/partner/orders/{order_id}`. For `open_payment_url`, show the hosted checkout
+          from `vendor_payment_details.details.payment_url` instead of bank transfer instructions.
         - **`payment_request` on-ramp** — the vendor sends a payment request (e.g. M-Pesa push) to the end-user.
           The end-user's account details must be submitted here first so the vendor knows where to send the request.
           Check `payment_request: true` in the order response to identify this type.
@@ -3506,6 +3508,8 @@ paths:
       summary: Confirm fiat payment sent
       description: |
         Confirm that the end-user has initiated the fiat payment to the vendor.
+        A hosted checkout confirms payment automatically. Opening a payment link or returning
+        from checkout does not prove payment. Never call this endpoint on either event.
         This advances the order from `awaiting_fiat_transfer` to `fiat_transfer_pending`,
         signalling to the vendor that the fiat is on its way.
 
@@ -5242,6 +5246,15 @@ paths:
         writing an order off. The `order.refund.required` webhook says the same thing once, if you
         would rather not poll.
 
+        **Hosted on-ramp checkout**
+
+        For an order your integration initiated, show a Pay button only when the latest response
+        has `status: awaiting_fiat_transfer`, `next_action: open_payment_url` and an HTTPS URL in
+        `vendor_payment_details.details.payment_url`. Use the URL as returned. Keep it private.
+        Refresh the order after returning from checkout. Hide the button when any condition stops
+        holding or `payment_deadline_at` passes, even if the status has not changed. Continue
+        tracking the order until the API reports the outcome. A missing URL does not prove payment.
+
         **Order flow summary:**
 
         | Status | next_action | Who acts |
@@ -6099,6 +6112,9 @@ paths:
         webhooks. Its sibling `tradeId` is a Unigox-internal numeric id and is **not** accepted by
         this API: `GET /partner/orders/{order_id}` validates the path segment as a UUID and answers
         `400 invalid order_id format` for it.
+
+        For `next_action: open_payment_url`, fetch the individual order for current payment
+        instructions. List responses omit payment links.
       operationId: listOrders
       security:
         - ApiKeyAuth: []
@@ -10595,6 +10611,12 @@ components:
             counterparty or for an automated system step — and is never sent as `null`.
 
             Possible values:
+            - `open_payment_url` — fetch the individual on-ramp order and open the current
+              `vendor_payment_details.details.payment_url` for the paying customer while the order
+              awaits fiat. Payment is confirmed automatically.
+            - `poll` — refresh the individual order and wait for updated instructions. Hide any previous link.
+            - `confirm_payment_sent` — confirm a bank transfer after the customer sends it.
+            - `submit_payer_details` — submit the requested payer details.
             - `authorize_crypto_transfer` — partner must authorize escrow funding
             - `confirm_fiat_received` — partner must confirm they received the fiat payment
             - `request_new_quote` — price changed, partner must request a new quote
@@ -10624,7 +10646,7 @@ components:
             timeout, read the single order (`GET /api/v1/partner/orders/{order_id}`) before you decide
             whether to send the signature again. If a lookup behind the T+1 hint fails, both reads fall
             back to `sign_settlement_consent`.
-          enum: [authorize_crypto_transfer, confirm_fiat_received, request_new_quote, update_kyc_address, authorize_refund, deposit_to_user_account, sign_settlement_consent, submit_source_of_funds, await_review]
+          enum: [open_payment_url, poll, confirm_payment_sent, submit_payer_details, authorize_crypto_transfer, confirm_fiat_received, request_new_quote, update_kyc_address, authorize_refund, deposit_to_user_account, sign_settlement_consent, submit_source_of_funds, await_review]
           example: authorize_crypto_transfer
         action_required:
           type: object
@@ -10693,6 +10715,7 @@ components:
               rather than assuming a cancelled order is finished with. `next_action` is
               `authorize_refund` and `action_required` names the endpoint at the same time.
 
+            Hosted checkout orders omit `confirm-payment-sent`. The payment is verified automatically.
             On-ramp orders with `fiat_funding_source: own_account` never offer `confirm-payment-sent`: the
             transfer into the customer's own account is the confirmation. At `awaiting_fiat_transfer` they
             offer `["pay-from-balance"]` instead, until the order's fiat has been collected. A `completed`
@@ -10727,8 +10750,8 @@ components:
           enum: [vendor_details, own_account]
           description: |
             On-ramp orders only. Where the fiat for this order is paid:
-            - `vendor_details` — to the vendor's bank account in `vendor_payment_details`; then call
-              `confirm-payment-sent`.
+            - `vendor_details` — use the current `vendor_payment_details`. For a bank transfer, confirm
+              after sending. For `open_payment_url` the hosted checkout confirms payment automatically.
             - `own_account` — into the fiat account you issued to the customer, named by
               `fiat_account_id`. There are no `vendor_payment_details` and no `confirm-payment-sent`:
               the transfer landing on the customer's account is matched to the order by amount and the
@@ -10826,7 +10849,8 @@ components:
           nullable: true
           description: |
             Vendor's payment details for the end-user to send fiat to.
-            Present only for on-ramp orders at `awaiting_fiat_transfer` status and beyond.
+            Read the individual on-ramp order for payment instructions. Hosted payment links
+            are temporary and can disappear before the status changes.
           properties:
             payment_method_name:
               type: string
@@ -10836,7 +10860,15 @@ components:
               example: "Napas Vietnam"
             details:
               type: object
-              description: Payment method-specific fields (e.g. account_number, phone)
+              description: Payment method-specific fields such as account_number or phone.
+              additionalProperties: true
+              properties:
+                payment_url:
+                  type: string
+                  format: uri
+                  description: |
+                    Private HTTPS URL for this order. Use it only with `next_action: open_payment_url`
+                    in the current individual order response. Do not log, cache or reuse the URL.
         payment_request:
           type: boolean
           nullable: true
@@ -11157,7 +11189,7 @@ components:
         **On-ramp statuses (fiat → crypto):**
         - `awaiting_liquidity_provider` — order initiated, waiting for vendor acceptance
         - `awaiting_vendor_escrow_funding` — vendor accepted, funding escrow with crypto
-        - `awaiting_fiat_transfer` — crypto locked in escrow; the partner pays the vendor and confirms payment sent (`fiat_funding_source: vendor_details`), or the customer transfers into their own fiat account (`own_account`)
+        - `awaiting_fiat_transfer` — crypto locked in escrow; the customer follows the current payment instructions (`fiat_funding_source: vendor_details`), or the customer transfers into their own fiat account (`own_account`)
         - `fiat_transfer_pending` — fiat payment confirmed, awaiting vendor confirmation of receipt
         - `completed` — vendor confirmed fiat received, crypto released to end-user wallet
         - `cancelled` — order cancelled
