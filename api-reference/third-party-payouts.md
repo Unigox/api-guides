@@ -25,6 +25,8 @@ See [Funding your wallet](./funding-your-wallet.md) for the address, the chains
 and tokens you can fund from, and the deposit addresses Unigox monitors for
 you.
 
+> **Not available yet.** The upcoming [funding balance check](./funding-your-wallet.md#check-your-balance-by-api) lets you verify that a top-up has arrived before collecting payment from your customer.
+
 ## End-to-end flow
 
 0. Pre-fund your wallet (above). Crypto must be there before you initiate.
