@@ -50,7 +50,7 @@ If those two ever disagree, stop and contact Unigox rather than sending to eithe
 
 ## Check your balance by API
 
-> **Not available yet.** This read is planned for all partners with Partner API access.
+Available to all partners with Partner API access.
 
 Before collecting payment for a payout you fund, check the token you will send.
 Call from your server with your own API key. Send one currency per request and

@@ -23,6 +23,51 @@ The same [2% Bridge cost limit and fixed-fee minimums](/tutorials/non-custodial-
 
 Sign in to unigox.com with your partner account and open **My Wallet**. It shows your balance and your wallet address. The address does not change, and it is the same address returned as `sender_address` by the authorization endpoints above. If those two ever disagree, stop and contact Unigox rather than sending to either.
 
+## Check your balance by API
+
+All partners with Partner API access can [check their funding wallet balance](/api-reference/operations/getpartnerfundingbalance).
+
+Before collecting payment for a payout you fund, check the token you will send.
+Call from your server with your own API key. Send one currency per request and
+no other parameters. Your key selects your current partner funding wallet.
+
+```sh
+curl -sS 'https://api.unigox.com/api/v1/partner/wallet/funding-balance?crypto_currency=USDC' \
+  -H "X-API-Key: $UNIGOX_API_KEY"
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "crypto_currency": "USDC",
+    "wallet_address": "0x1111111111111111111111111111111111111111",
+    "token_address": "0x2222222222222222222222222222222222222222",
+    "balance_available": true,
+    "balance_atomic": "125000000",
+    "balance": "125.000000",
+    "decimals": 6
+  }
+}
+```
+
+- **HTTP 200 and `balance_available: true`** means you can compare
+  `balance_atomic` as an integer with the amount required in the same token
+  and units. Here 125 USDC covers a transfer of 40 USDC (40000000 units).
+  Use `balance` for display. An empty wallet returns `balance_atomic: "0"`.
+- **HTTP 200 and `balance_available: false`** means the balance is unknown.
+  Both amount fields are absent. Pause collection and retry with backoff.
+- **If funds are short**, wait for the top-up to reach XAI and read again.
+  A confirmation on the sending chain alone does not mean you can spend it.
+- **On errors**, check the currency and parameters (400), key (401) or
+  Partner API access (403). On a timeout or 5xx, pause and retry with backoff.
+  Contact support if your wallet remains unavailable.
+
+The read reserves nothing. Allow for concurrent orders. For an existing order,
+check its transfer authorization parameters for the actual sender and amount.
+Handle `422 INSUFFICIENT_BALANCE` at authorization even after a successful read.
+For a customer who funds from an external wallet, [check the customer's own wallet](/tutorials/non-custodial-customers).
+
 ## The wallet lives on XAI
 
 Your wallet address is on the **XAI** chain. Send only USDC or USDT on XAI to it. A transfer on any other chain to your XAI address is **not recoverable**.

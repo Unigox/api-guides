@@ -12,6 +12,8 @@ Your partner wallet signs the transfer into each order's escrow, so an empty bal
 
 See [Funding your wallet](/tutorials/funding-your-wallet) for the address, the chains and tokens you can fund from, and the deposit addresses Unigox monitors for you.
 
+[Check your funding balance](/tutorials/funding-your-wallet#check-your-balance-by-api) before collecting payment from your customer. Wait for any pending top-up to reach your funding wallet.
+
 ## End-to-end flow
 
 1. Pre-fund your wallet (above). Crypto must be there before you initiate.
