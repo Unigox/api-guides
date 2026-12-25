@@ -4,8 +4,6 @@ Notable changes to the Unigox partner API, newest first.
 
 ## Unreleased
 
-**Check your funding wallet balance.** Partners will be able to [check one token before collecting payment](./api-reference/funding-your-wallet.md#check-your-balance-by-api). The read distinguishes a confirmed zero from a temporarily unavailable balance and reserves no funds.
-
 **Personal widget fees.** The upcoming personal widget belongs to a user account and does not require a partner account. Its fee, receiving address and public key are managed separately from company widgets and explicit Partner API fees. See [Personal widget settings](./integration-guide/partner-integration-instructions.md#personal-widget-settings).
 
 **Fiat accounts a customer also uses on UNIGOX.** A customer who is verified with you and with UNIGOX can use the same EUR account from their UNIGOX wallet. The EUR balance line of such an account adds `spendable`, `reserved` and `held`, which together equal `available`. `pay-from-balance` is limited by `spendable`, and an amount above it is refused whole. The new `fiat_account.balance.changed` event says when to read the account again. Accounts that are not shared do not change. See [When the customer also uses the account on UNIGOX](./fiat-accounts.md#when-the-customer-also-uses-the-account-on-unigox).
@@ -22,6 +20,10 @@ Notable changes to the Unigox partner API, newest first.
 - Address reuse: wait 7 days (was 24 hours) after the reservation of a payment paid in full has ended, and never reuse the address of an open, partly paid or unpaid order.
 - The API reference is now "API reference: crypto processing" (`api-reference/payment-addresses` on the developer site, formerly `api-reference/bridge-payments`). It adds the payment views of history and the link check.
 - Crypto processing is in early access: Unigox turns it on for your business. Until your business is verified, you can create orders, payment links, invoices and deposit addresses while it has received less than 1,000 USD in total. Once it has, new orders are refused with `403 merchant_unverified_limit` and you cannot create links, invoices or deposit addresses until it is verified; payments to the ones you already created still arrive. Payment notifications stay off: your server reads each order with your API key, and checks a payment link's payments from their public status, with no key. How payments are credited does not change.
+
+## 2026-12-25
+
+**Check your funding wallet balance.** Use `GET /api/v1/partner/wallet/funding-balance` with your Partner API key to [check one token before collecting payment](./api-reference/funding-your-wallet.md#check-your-balance-by-api). If `balance_available` is false, wait and retry. A successful read reserves no funds.
 
 ## 2026-12-21
 

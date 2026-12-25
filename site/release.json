@@ -40,7 +40,7 @@
     },
     "badRequest": "Webhook URL missing or not allowed, body unreadable, malformed or larger than 4096 bytes, or unsupported event_type or holder_type."
   },
-  "artifactSha256": "81dd1204ef663214d0edc945a2fc01f077998e1e27453657ca45927570783334",
+  "artifactSha256": "a82269e6d4e59f6e0cc6c2b062dd40346c7f8f509e40acc17c05b7f08733e3f5",
   "updates": {
     "descriptions": {
       "listCustomerWithdrawals": "List a customer's withdrawals, newest first. Quotes that have not been submitted are excluded. Use `limit` (default 50, maximum 100) and `offset` to page through the results. `total` counts all matching withdrawals.",
@@ -1321,6 +1321,248 @@
             },
             "401": {
               "description": "Unauthorized — invalid or missing API key",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PartnerErrorResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/v1/partner/wallet/funding-balance": {
+        "get": {
+          "tags": [
+            "Off-Ramp"
+          ],
+          "operationId": "getPartnerFundingBalance",
+          "summary": "Check your funding wallet balance",
+          "description": "Use this read from your server before collecting payment for a partner-funded payout.\nYour Partner API key selects your current XAI funding wallet. Send only `crypto_currency`.\nThis does not read a customer's wallet, a fee wallet or a fiat account.\n\nCheck `balance_available` first. If false, both amounts are absent. Pause collection and\nretry with backoff. If true, compare `balance_atomic` as an integer against the required\ntransfer in the same token and units. A pending deposit counts only once credited on XAI.\nThis snapshot reserves nothing. For an existing order use its transfer authorization\nparameters and handle `422 INSUFFICIENT_BALANCE` even after a successful check.\n",
+          "security": [
+            {
+              "ApiKeyAuth": []
+            }
+          ],
+          "parameters": [
+            {
+              "in": "query",
+              "name": "crypto_currency",
+              "required": true,
+              "description": "One supported token symbol per request. Use the token funding the payout.",
+              "schema": {
+                "type": "string",
+                "minLength": 1
+              },
+              "example": "USDC"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Current wallet and token, with amounts only when the balance is available.",
+              "headers": {
+                "Cache-Control": {
+                  "schema": {
+                    "type": "string",
+                    "example": "no-store"
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "required": [
+                      "success",
+                      "data"
+                    ],
+                    "properties": {
+                      "success": {
+                        "type": "boolean",
+                        "enum": [
+                          true
+                        ]
+                      },
+                      "data": {
+                        "type": "object",
+                        "required": [
+                          "crypto_currency",
+                          "wallet_address",
+                          "token_address",
+                          "balance_available",
+                          "decimals"
+                        ],
+                        "properties": {
+                          "crypto_currency": {
+                            "type": "string",
+                            "description": "Uppercase token symbol."
+                          },
+                          "wallet_address": {
+                            "type": "string",
+                            "description": "Your funding wallet on XAI. Use the correct deposit address for other chains."
+                          },
+                          "token_address": {
+                            "type": "string",
+                            "description": "Token contract on XAI."
+                          },
+                          "balance_available": {
+                            "type": "boolean",
+                            "description": "True when the balance was read, including zero. False means unknown."
+                          },
+                          "balance_atomic": {
+                            "type": "string",
+                            "pattern": "^[0-9]+$",
+                            "maxLength": 78,
+                            "description": "Unsigned 256-bit integer in the smallest token units. Use arbitrary-precision integers. Present only when balance_available is true."
+                          },
+                          "balance": {
+                            "type": "string",
+                            "description": "Decimal amount for display. Present only when balance_available is true."
+                          },
+                          "decimals": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Number of decimal places in the token."
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "examples": {
+                    "funded": {
+                      "summary": "Funds credited",
+                      "value": {
+                        "success": true,
+                        "data": {
+                          "crypto_currency": "USDC",
+                          "wallet_address": "0x1111111111111111111111111111111111111111",
+                          "token_address": "0x2222222222222222222222222222222222222222",
+                          "balance_available": true,
+                          "decimals": 6,
+                          "balance_atomic": "125000000",
+                          "balance": "125.000000"
+                        }
+                      }
+                    },
+                    "empty": {
+                      "summary": "Confirmed zero",
+                      "value": {
+                        "success": true,
+                        "data": {
+                          "crypto_currency": "USDC",
+                          "wallet_address": "0x1111111111111111111111111111111111111111",
+                          "token_address": "0x2222222222222222222222222222222222222222",
+                          "balance_available": true,
+                          "decimals": 6,
+                          "balance_atomic": "0",
+                          "balance": "0.000000"
+                        }
+                      }
+                    },
+                    "unavailable": {
+                      "summary": "Balance temporarily unknown",
+                      "value": {
+                        "success": true,
+                        "data": {
+                          "crypto_currency": "USDC",
+                          "wallet_address": "0x1111111111111111111111111111111111111111",
+                          "token_address": "0x2222222222222222222222222222222222222222",
+                          "balance_available": false,
+                          "decimals": 6
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "INVALID_REQUEST. Send exactly one supported crypto_currency and no other parameters. Check your wallet setup if this persists.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PartnerErrorResponse"
+                  },
+                  "example": {
+                    "success": false,
+                    "error": {
+                      "code": "INVALID_REQUEST",
+                      "message": "provide only crypto_currency, exactly once"
+                    }
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "UNAUTHORIZED. Supply one valid X-API-Key header.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PartnerErrorResponse"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Partner API access is restricted. Check your account permissions.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PartnerErrorResponse"
+                  }
+                }
+              }
+            },
+            "413": {
+              "description": "Request body exceeds 1 MiB. Send the GET without a body.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PartnerErrorResponse"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Wallet or authentication lookup failed. Pause collection and retry. Contact support if it persists.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PartnerErrorResponse"
+                  }
+                }
+              }
+            },
+            "502": {
+              "description": "The request failed. Retry with backoff.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PartnerErrorResponse"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "Service temporarily unavailable. Retry with backoff.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/PartnerErrorResponse"
+                      },
+                      {
+                        "$ref": "#/components/schemas/ErrorResponse"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "504": {
+              "description": "The read timed out. Retry with backoff.",
               "content": {
                 "application/json": {
                   "schema": {

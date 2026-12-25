@@ -2,6 +2,10 @@
 
 Notable changes to the Unigox partner API, newest first.
 
+## 2026-12-25
+
+**Check your funding wallet balance.** Use `GET /api/v1/partner/wallet/funding-balance` with your Partner API key to [check one token before collecting payment](/tutorials/funding-your-wallet#check-your-balance-by-api). If `balance_available` is false, wait and retry. A successful read reserves no funds. [API reference](/api-reference/operations/getpartnerfundingbalance)
+
 ## 2026-12-21
 
 <!-- partner-change:1ccd1070947af79ff064 -->
