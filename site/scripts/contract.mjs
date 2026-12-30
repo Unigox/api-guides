@@ -140,6 +140,18 @@ export async function releasedContract(pin) {
   if (sha256(source) !== pin.sha256) throw new Error('OpenAPI checksum mismatch')
   const spec = parseContract(source)
   if (pin.updates) applyReleaseUpdates(spec, pin.updates)
+  // Only the KYC examples in the historical Webhooks tag are stale. A working
+  // spec may contain unreleased operations, so never import the whole document.
+  if (pin.kycWebhookExamples) {
+    const tag = spec.tags.find(t => t.name === 'Webhooks')
+    const start = tag.description.indexOf('**Payload shape — `user.kyc.updated`**')
+    const end = tag.description.indexOf('**Signature verification**', start)
+    if (start < 0 || end <= start || sha256(tag.description.slice(start, end)) !== pin.kycWebhookExamples.previous) {
+      throw new Error('Review the KYC webhook example override')
+    }
+    tag.description = tag.description.slice(0, start) + pin.kycWebhookExamples.lines.join('\n') + '\n\n' +
+      tag.description.slice(end)
+  }
   // The November 6 artifact contains an example directing partners to an unpublished operation.
   // Drop only that example, never the 409 response, its schema or the documented status rules.
   if (pin.omitHeldT1Example) {

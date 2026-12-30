@@ -26,7 +26,7 @@ test('the release pin is immutable and the artifact validates independently', as
   assert.equal(digest, release.artifactSha256)
   if (release.commit === initial.commit) {
     assert.equal(release.omitHeldT1Example, true)
-    const base = await releasedContract({ ...release, updates: undefined,
+    const base = await releasedContract({ ...release, updates: undefined, kycWebhookExamples: undefined,
       artifactSha256: '785e31e8c8c44a7334650f46a86a3e1ef1ee94f07b379732b3086494e3a0dbdf' })
     assert.equal(base.digest, '785e31e8c8c44a7334650f46a86a3e1ef1ee94f07b379732b3086494e3a0dbdf')
     const replies = spec.paths['/api/v1/partner/webhooks/test'].post.responses[400].content['application/json']
@@ -39,6 +39,23 @@ test('the release pin is immutable and the artifact validates independently', as
   await assert.rejects(releasedContract({ ...release, commit: 'main' }), /immutable/)
   await assert.rejects(releasedContract({ ...release, artifactSha256: '' }), /checksum/)
   await assert.rejects(releasedContract({ ...release, artifactSha256: '0'.repeat(64) }), /checksum/)
+})
+
+test('downloaded KYC webhook examples match the article and use the public customer identifier', async () => {
+  const { spec } = await releasedContract()
+  const article = await readFile(new URL('../content/developers/api-reference/webhooks.md', import.meta.url), 'utf8')
+  const samples = text => {
+    const part = text.split('**Payload shape — `user.kyc.updated`**')[1].split('**Signature verification**')[0]
+    return [...part.matchAll(/```json\s*([^`]+)```/g)].map(match => JSON.parse(match[1]))
+  }
+  const events = samples(spec.tags.find(tag => tag.name === 'Webhooks').description)
+  assert.deepEqual(events, samples(article))
+  assert.deepEqual(events.map(event => event.data.kyc_status).sort(), ['REJECTED', 'UNDER_REVIEW', 'VERIFIED'])
+  for (const { event_type, data } of events) {
+    assert.equal(event_type, 'user.kyc.updated')
+    assert.match(data.user_id, /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/)
+    assert.equal(Object.hasOwn(data, 'user_uuid'), false)
+  }
 })
 
 test('public operations must explain their purpose, even in machine-readable output', async () => {
