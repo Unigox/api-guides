@@ -2055,8 +2055,11 @@ paths:
 
         **Supported `document_type` values** — the API accepts exactly the following (this is the
         complete, finite list; anything else is rejected). **Required:** a `selfie` **and** one
-        identity-document front (`identity_front` or any equivalent ID type listed below). All other
-        values are optional (document back sides and alternative ID types).
+        identity-document front (`identity_front` or any equivalent ID type listed below) to start
+        image-based verification. Some verification workflows also require the reverse side of
+        the same document. For those workflows, include `identity_back` or the matching back type
+        in the same batch, or upload it before the final selfie. If asked for a missing reverse
+        side after submission, upload it to this endpoint using the existing user UUID.
 
         **NIN/BVN + selfie option (verify with a registry number instead of an ID image).** This is a
         **two-step flow across two endpoints** — the registry number is submitted as **text**, never
