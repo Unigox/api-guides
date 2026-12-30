@@ -123,3 +123,27 @@ Use the Partner API when your backend needs control over the supported order lif
 See [Getting started](../getting-started.md) for authentication and [API Reference](../api-reference/README.md) for supported operations. See [Third-party payouts](../api-reference/third-party-payouts.md) for the separate Partner API recipient flow.
 
 For integration support, contact <support+integration@unigox.com>.
+
+## Hosted on-ramp checkout
+
+> **Not available yet.** This flow applies to enabled on-ramp routes that use a hosted payment page.
+
+After initiating an order for your customer, call `GET /api/v1/partner/orders/{order_id}`. Use the order ID returned by your initiation request. A webhook or list entry can prompt a refresh. Read the individual order before showing a payment link.
+
+A ready order contains the following fields in `data`.
+
+```json
+{
+  "status": "awaiting_fiat_transfer",
+  "next_action": "open_payment_url",
+  "vendor_payment_details": {
+    "details": {
+      "payment_url": "https://checkout.example.invalid/orders/example"
+    }
+  }
+}
+```
+
+1. Show **Pay** only while all three fields match this pattern and the payment deadline has not passed. Open the returned HTTPS URL unchanged for that customer. Keep it out of logs, analytics and caches.
+2. On return, fetch the order again. Remove **Pay** if the link disappears, the action changes to `poll`, the status changes or the deadline passes. Never reuse an earlier link or create a replacement order just because the link disappeared.
+3. Continue tracking the order through webhooks and order reads. Payment confirmation is automatic. Do not call `confirm-payment-sent` when the page opens or closes. Wait for the order outcome before showing success.
