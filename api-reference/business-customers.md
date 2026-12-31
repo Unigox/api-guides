@@ -1,5 +1,9 @@
 # Business customers
 
+{% hint style="warning" %}
+Opening new EUR and GBP accounts is temporarily unavailable.
+{% endhint %}
+
 Use this flow to onboard **companies** as your customers and have Unigox issue
 bank accounts in their name. A company goes through KYB (business verification)
 instead of KYC, and once its KYB is approved you can open accounts for it, read

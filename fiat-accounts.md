@@ -1,5 +1,9 @@
 # Fiat accounts
 
+{% hint style="warning" %}
+Opening new EUR and GBP accounts is temporarily unavailable.
+{% endhint %}
+
 This guide shows how to use fiat accounts. The endpoint-by-endpoint reference is
 the **Fiat Accounts** section of the API reference.
 
@@ -15,7 +19,7 @@ switched on for you. It is not self-service; ask Unigox.
 `GET /api/v1/partner/fiat-accounts/config` answers whether it is on, and is the
 check to run first.
 
-**How long it takes.** One call per customer once they are KYC-verified. The
+**When issuance is available.** One call per customer once they are KYC-verified. The
 bank usually opens the account immediately, but not always, which is why the
 account has a `status` and fires a webhook when it changes.
 
