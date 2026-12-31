@@ -123,3 +123,47 @@ Use the Partner API when your backend needs control over the supported order lif
 See [Getting started](../getting-started.md) for authentication and [API Reference](../api-reference/README.md) for supported operations. See [Third-party payouts](../api-reference/third-party-payouts.md) for the separate Partner API recipient flow.
 
 For integration support, contact <support+integration@unigox.com>.
+
+## Hosted on-ramp checkout
+
+> **Not available yet.** This flow applies to enabled on-ramp routes that use a hosted payment page.
+
+After initiating an order for your customer, call `GET /api/v1/partner/orders/{order_id}`. Use the order ID returned by your initiation request. A webhook or list entry can prompt a refresh. Read the individual order before showing a payment link.
+
+A ready order contains the following fields in `data`.
+
+```json
+{
+  "status": "awaiting_fiat_transfer",
+  "next_action": "open_payment_url",
+  "allowed_actions": ["confirm-payment-sent"],
+  "payment_confirmation": {"method": "upi", "flow": "hosted_checkout", "receipt": "required"},
+  "payment_receipt_required": true,
+  "vendor_payment_details": {
+    "details": {
+      "payment_url": "https://checkout.example.invalid/orders/example"
+    }
+  }
+}
+```
+
+1. Show **Pay** only while all three fields match this pattern and the payment deadline has not passed. Open the returned HTTPS URL unchanged for that customer. Keep it out of logs, analytics and caches.
+2. On return, fetch the order again. Remove **Pay** if the link disappears, the action changes to `poll`, the status changes or the deadline passes. Never reuse an earlier link or create a replacement order just because the link disappeared.
+3. If the customer paid successfully and the order requires a receipt, submit it before the deadline. A paid order can show `next_action: confirm_payment_sent` with no link. Never ask the customer to pay twice.
+4. For a hosted order without a receipt requirement, wait for automatic confirmation. Opening or closing checkout proves nothing about payment.
+
+## Confirm a fiat transfer
+
+> **Not available yet.** The new `payment_confirmation` object describes the instructions for eligible INR orders.
+
+Read the current order after payment. Only call `POST /api/v1/partner/orders/{order_id}/confirm-payment-sent` if `confirm-payment-sent` is in `allowed_actions`. Use the same order ID throughout.
+
+| Receipt setting | What to send |
+| --- | --- |
+| `required` or `payment_receipt_required: true` | Send one UPI receipt as multipart field `receipt`. A bank reference alone is insufficient. |
+| `optional` | For IMPS send an empty request, a reference, a receipt or both. For a reference alone, send JSON such as `{"utr":"000123456789"}`. |
+| `unsupported` | Leave out the receipt and reference. Send an empty notice only if the action is available. |
+
+For a receipt, send one JPEG, PNG or PDF up to 5 MiB showing a single successful payment, the sender’s full name, payment date, exact amount and labelled 12-digit bank reference. Include the beneficiary and account for IMPS. Keep leading zeros. If you also send `utr`, it must match the receipt.
+
+An accepted notice normally returns `fiat_transfer_pending`. Wait for `completed` before crediting the customer. If the request times out, read the order again. Retry with identical evidence if needed. A repeated empty notice returns 409. Correct an invalid file or reference after 400. On 409 refresh the order, on 422 check customer verification, and on 503 retry later with the same evidence.
